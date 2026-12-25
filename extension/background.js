@@ -12,6 +12,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       upmix: Boolean(message.upmix),
       repeat: Boolean(message.repeat),
       smooth_60fps: Boolean(message.smooth_60fps),
+      max_height: message.max_height ? Number(message.max_height) : null,
       play_playlist: message.play_playlist ?? null,
       queue: Array.isArray(message.queue) ? message.queue : [],
     },

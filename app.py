@@ -16,17 +16,23 @@ import threading
 import urllib.parse
 
 
-# Preferred format order: 60fps + true 6-channel / Dolby / Opus 5.1 first, then best available.
-YTDL_FORMAT = (
-    "bestvideo[fps>=50]+bestaudio[audio_channels>=6]/"
-    "bestvideo[fps>=50]+bestaudio[acodec*=ec-3]/"
-    "bestvideo[fps>=50]+bestaudio[acodec*=ac-3]/"
-    "bestvideo+bestaudio[audio_channels>=6]/"
-    "bestvideo+bestaudio[acodec*=ec-3]/"
-    "bestvideo+bestaudio[acodec*=ac-3]/"
-    "bestvideo[fps>=50]+bestaudio/"
-    "bestvideo+bestaudio/best"
-)
+def build_ytdl_format(max_height: int | None = None) -> str:
+    """Build yt-dlp format selector prioritizing 60fps + 5.1 audio, optionally capped by height."""
+    h = f"[height<={int(max_height)}]" if max_height in (720, 1080) else ""
+    return (
+        f"bestvideo[fps>=50]{h}+bestaudio[audio_channels>=6]/"
+        f"bestvideo[fps>=50]{h}+bestaudio[acodec*=ec-3]/"
+        f"bestvideo[fps>=50]{h}+bestaudio[acodec*=ac-3]/"
+        f"bestvideo{h}+bestaudio[audio_channels>=6]/"
+        f"bestvideo{h}+bestaudio[acodec*=ec-3]/"
+        f"bestvideo{h}+bestaudio[acodec*=ac-3]/"
+        f"bestvideo[fps>=50]{h}+bestaudio/"
+        f"bestvideo{h}+bestaudio/"
+        f"best{h}/best"
+    )
+
+
+YTDL_FORMAT = build_ytdl_format()
 
 # Minimal, translucent glassmorphic OSC styling for mpv.
 OSC_SCRIPT_OPTS = (
@@ -137,6 +143,7 @@ def _send_to_running_mpv(
     upmix_stereo: bool,
     repeat: bool,
     smooth_60fps: bool,
+    ytdl_fmt: str,
     raw_opts: str,
     queue: list[str] | None = None,
 ) -> bool:
@@ -146,6 +153,7 @@ def _send_to_running_mpv(
         {"command": ["set_property", "af", UPMIX_FILTER if upmix_stereo else ""]},
         {"command": ["set_property", "loop-playlist", "inf" if repeat else "no"]},
         {"command": ["set_property", "vf", vf_val]},
+        {"command": ["set_property", "ytdl-format", ytdl_fmt]},
         {"command": ["set_property", "ytdl-raw-options", raw_opts]},
         {"command": ["loadfile", url, "replace"]},
     ]
@@ -176,6 +184,7 @@ def _base_mpv_cmd(
     upmix_stereo: bool = False,
     repeat: bool = False,
     smooth_60fps: bool = False,
+    ytdl_fmt: str = YTDL_FORMAT,
 ) -> list[str]:
     """Build the common mpv command-line arguments for 5.1 WASAPI playback."""
     cmd = [
@@ -183,7 +192,7 @@ def _base_mpv_cmd(
         "--ao=wasapi",
         "--audio-channels=5.1",
         "--hwdec=auto-copy",
-        f"--ytdl-format={YTDL_FORMAT}",
+        f"--ytdl-format={ytdl_fmt}",
         f"--ytdl-raw-options={raw_opts}",
         f"--script-opts=ytdl_hook-ytdl_path={ytdlp_path},{OSC_SCRIPT_OPTS}",
         f"--input-ipc-server={PIPE_PATH}",
@@ -218,6 +227,7 @@ class Api:
         upmix_stereo: bool = False,
         repeat: bool = False,
         smooth_60fps: bool = False,
+        max_height: int | None = None,
         play_playlist: bool | None = None,
         queue: list[str] | None = None,
         detached: bool = False,
@@ -233,10 +243,11 @@ class Api:
             else ("/playlist" in parsed.path or ("list=" in parsed.query and "/watch" not in parsed.path))
         )
         raw_opts = "yes-playlist=,no-write-subs=" if use_playlist else "no-write-subs="
+        ytdl_fmt = build_ytdl_format(max_height)
         clean_queue = [] if use_playlist else [u for u in (queue or []) if is_valid_youtube_video_url(u)]
 
         with self._lock:
-            if _send_to_running_mpv(url, upmix_stereo, repeat, smooth_60fps, raw_opts, clean_queue):
+            if _send_to_running_mpv(url, upmix_stereo, repeat, smooth_60fps, ytdl_fmt, raw_opts, clean_queue):
                 return {"ok": True}
 
             mpv_path, ytdlp_path = find_binaries()
@@ -245,7 +256,7 @@ class Api:
             if not ytdlp_path:
                 return {"ok": False, "error": "yt-dlp not found (run setup.bat)"}
 
-            cmd = _base_mpv_cmd(mpv_path, ytdlp_path, raw_opts, upmix_stereo, repeat, smooth_60fps)
+            cmd = _base_mpv_cmd(mpv_path, ytdlp_path, raw_opts, upmix_stereo, repeat, smooth_60fps, ytdl_fmt)
             cmd.append(url)
             cmd.extend(clean_queue)
 

@@ -39,6 +39,7 @@ def main() -> int:
     upmix = bool(msg.get("upmix", False))
     repeat = bool(msg.get("repeat", False))
     smooth_60fps = bool(msg.get("smooth_60fps", False))
+    max_height = msg.get("max_height")
     play_playlist = msg.get("play_playlist")
     queue = msg.get("queue") or []
     res = Api().play_51(
@@ -46,6 +47,7 @@ def main() -> int:
         upmix_stereo=upmix,
         repeat=repeat,
         smooth_60fps=smooth_60fps,
+        max_height=max_height,
         play_playlist=play_playlist,
         queue=queue,
         detached=True,

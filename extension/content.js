@@ -6,6 +6,7 @@
     repeat: false,
     autoplay: true,
     smooth60: false,
+    maxHeight: null,
   };
 
   function getVideoId(urlStr) {
@@ -75,6 +76,7 @@
         upmix: state.upmix,
         repeat: state.repeat,
         smooth_60fps: state.smooth60,
+        max_height: state.maxHeight,
         play_playlist: playPlaylist,
         queue,
       },
@@ -140,12 +142,30 @@
 
     const fpsLabel = document.createElement('label');
     fpsLabel.className = 'yt51-ext-toggle';
-    fpsLabel.title = 'Smooth 60fps GPU interpolation for 24/30fps videos';
+    fpsLabel.title = 'AI 60fps RIFE interpolation on your GPU';
     const fpsChk = document.createElement('input');
     fpsChk.type = 'checkbox';
     fpsChk.checked = state.smooth60;
     fpsChk.addEventListener('change', () => { state.smooth60 = fpsChk.checked; });
     fpsLabel.append(fpsChk, document.createTextNode('60fps'));
+
+    const resSelect = document.createElement('select');
+    resSelect.className = 'yt51-ext-select';
+    resSelect.title = 'Max video resolution';
+    [
+      { label: 'Max', value: '' },
+      { label: '1080p', value: '1080' },
+      { label: '720p', value: '720' },
+    ].forEach((opt) => {
+      const o = document.createElement('option');
+      o.value = opt.value;
+      o.textContent = opt.label;
+      resSelect.appendChild(o);
+    });
+    resSelect.value = state.maxHeight ? String(state.maxHeight) : '';
+    resSelect.addEventListener('change', () => {
+      state.maxHeight = resSelect.value ? Number(resSelect.value) : null;
+    });
 
     const linkBtn = document.createElement('button');
     linkBtn.type = 'button';
@@ -162,7 +182,7 @@
     const status = document.createElement('span');
     status.className = 'yt51-ext-status';
 
-    wrap.append(btn, plBtn, upmixLabel, repeatLabel, autoLabel, fpsLabel, linkBtn, linkInput, status);
+    wrap.append(btn, plBtn, upmixLabel, repeatLabel, autoLabel, fpsLabel, resSelect, linkBtn, linkInput, status);
 
     let clearTimer = null;
     function setStatus(text) {
