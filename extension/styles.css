@@ -1,0 +1,66 @@
+.yt51-ext-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 8px;
+  vertical-align: middle;
+  font-family: "Roboto", "Segoe UI", Arial, sans-serif;
+}
+
+.yt51-ext-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 18px;
+  background: #ff2d55;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+  white-space: nowrap;
+}
+
+.yt51-ext-btn:hover {
+  background: #e02448;
+}
+
+.yt51-ext-btn:active {
+  transform: scale(0.97);
+}
+
+.yt51-ext-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.yt51-ext-upmix {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 18px;
+  background: var(--yt-spec-badge-chip-background, rgba(128, 128, 128, 0.18));
+  color: var(--yt-spec-text-primary, inherit);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.yt51-ext-upmix input {
+  margin: 0;
+  cursor: pointer;
+}
+
+.yt51-ext-status {
+  font-size: 12px;
+  color: var(--yt-spec-text-secondary, #888888);
+  white-space: nowrap;
+}
