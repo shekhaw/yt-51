@@ -7,6 +7,7 @@ hands video playback off to mpv + yt-dlp configured for 5.1 surround output.
 from __future__ import annotations
 
 import glob
+import json
 import os
 import shutil
 import subprocess
@@ -333,6 +334,27 @@ def is_valid_youtube_video_url(url: str) -> bool:
     )
 
 
+PIPE_PATH = r"\\.\pipe\yt51_mpv"
+
+
+def _send_to_running_mpv(url: str, upmix_stereo: bool, repeat: bool, raw_opts: str) -> bool:
+    """If an mpv instance is already listening on PIPE_PATH, load the new URL in-place."""
+    commands = [
+        {"command": ["set_property", "af", UPMIX_FILTER if upmix_stereo else ""]},
+        {"command": ["set_property", "loop-playlist", "inf" if repeat else "no"]},
+        {"command": ["set_property", "ytdl-raw-options", raw_opts]},
+        {"command": ["loadfile", url, "replace"]},
+    ]
+    try:
+        with open(PIPE_PATH, "r+b", buffering=0) as pipe:
+            for cmd in commands:
+                pipe.write((json.dumps(cmd) + "\n").encode("utf-8"))
+            pipe.flush()
+        return True
+    except OSError:
+        return False
+
+
 class Api:
     """Bridge exposed to the YouTube WebView for launching 5.1 playback."""
 
@@ -348,15 +370,9 @@ class Api:
         play_playlist: bool | None = None,
         detached: bool = False,
     ) -> dict:
-        """Stop any previous mpv instance and play the given YouTube URL in 5.1."""
+        """Reuse an open mpv instance via IPC or launch a new one in 5.1."""
         if not is_valid_youtube_video_url(url):
             return {"ok": False, "error": "Not a YouTube video or playlist URL"}
-
-        mpv_path, ytdlp_path = find_binaries()
-        if not mpv_path:
-            return {"ok": False, "error": "mpv not found (run setup.bat)"}
-        if not ytdlp_path:
-            return {"ok": False, "error": "yt-dlp not found (run setup.bat)"}
 
         parsed = urllib.parse.urlparse(url)
         use_playlist = (
@@ -364,36 +380,46 @@ class Api:
             if play_playlist is not None
             else ("/playlist" in parsed.path or ("list=" in parsed.query and "/watch" not in parsed.path))
         )
-
-        cmd = [
-            mpv_path,
-            "--ao=wasapi",
-            "--audio-channels=5.1",
-            f"--ytdl-format={YTDL_FORMAT}",
-            f"--script-opts=ytdl_hook-ytdl_path={ytdlp_path},{OSC_SCRIPT_OPTS}",
-            "--force-window=yes",
-            "--no-border",
-            "--keep-open=no",
-        ]
-        if use_playlist:
-            cmd.append("--ytdl-raw-options=yes-playlist=")
-        if repeat:
-            cmd.append("--loop-playlist=inf")
-        if upmix_stereo:
-            cmd.append(f"--af={UPMIX_FILTER}")
-        cmd.append(url)
-
-        env = _build_subprocess_env(ytdlp_path)
-        popen_kwargs: dict = {"env": env}
-        if detached:
-            popen_kwargs.update(
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
-            )
+        raw_opts = "yes-playlist=,no-write-subs=" if use_playlist else "no-write-subs="
 
         with self._lock:
+            if _send_to_running_mpv(url, upmix_stereo, repeat, raw_opts):
+                return {"ok": True}
+
+            mpv_path, ytdlp_path = find_binaries()
+            if not mpv_path:
+                return {"ok": False, "error": "mpv not found (run setup.bat)"}
+            if not ytdlp_path:
+                return {"ok": False, "error": "yt-dlp not found (run setup.bat)"}
+
+            cmd = [
+                mpv_path,
+                "--ao=wasapi",
+                "--audio-channels=5.1",
+                f"--ytdl-format={YTDL_FORMAT}",
+                f"--ytdl-raw-options={raw_opts}",
+                f"--script-opts=ytdl_hook-ytdl_path={ytdlp_path},{OSC_SCRIPT_OPTS}",
+                f"--input-ipc-server={PIPE_PATH}",
+                "--force-window=yes",
+                "--no-border",
+                "--keep-open=no",
+            ]
+            if repeat:
+                cmd.append("--loop-playlist=inf")
+            if upmix_stereo:
+                cmd.append(f"--af={UPMIX_FILTER}")
+            cmd.append(url)
+
+            env = _build_subprocess_env(ytdlp_path)
+            popen_kwargs: dict = {"env": env}
+            if detached:
+                popen_kwargs.update(
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
+                )
+
             if self._proc and self._proc.poll() is None:
                 self._proc.terminate()
             self._proc = subprocess.Popen(cmd, **popen_kwargs)
