@@ -145,6 +145,12 @@ def _send_to_running_mpv(
         return False
 
 
+def _resource_path(filename: str) -> str:
+    """Resolve bundled data files both in source mode and PyInstaller onefile mode."""
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, filename)
+
+
 def _base_mpv_cmd(
     mpv_path: str,
     ytdlp_path: str,
@@ -165,6 +171,9 @@ def _base_mpv_cmd(
         "--no-border",
         "--keep-open=no",
     ]
+    audio_lua = _resource_path("mpv_audio_menu.lua")
+    if os.path.isfile(audio_lua):
+        cmd.append(f"--script={audio_lua}")
     if repeat:
         cmd.append("--loop-playlist=inf")
     if upmix_stereo:

@@ -9,7 +9,7 @@ if errorlevel 1 (
 )
 
 echo Building YouTube 5.1.exe...
-python -m PyInstaller --noconfirm --onefile --windowed --name "YouTube 5.1" app.py
+python -m PyInstaller --noconfirm --onefile --windowed --add-data "mpv_audio_menu.lua;." --name "YouTube 5.1" app.py
 if errorlevel 1 (
     echo Build failed.
     pause

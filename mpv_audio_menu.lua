@@ -1,0 +1,150 @@
+-- Interactive Audio Mode & Track Selector for YouTube 5.1 (mpv 0.42+)
+local mp = require("mp")
+local input = require("mp.input")
+local assdraw = require("mp.assdraw")
+
+local UPMIX_FILTER = "lavfi=[pan=5.1|FL=FL|FR=FR|FC=0.5*FL+0.5*FR|LFE=0.5*FL+0.5*FR|BL=0.7*FL|BR=0.7*FR]"
+
+local btn_visible = false
+local hide_timer = nil
+local ov = mp.create_osd_overlay("ass-events")
+
+local function current_mode_label()
+    local af = mp.get_property("af", "")
+    local ch = mp.get_property("audio-channels", "5.1")
+    if af:find("pan=5%.1") then
+        return "5.1 Upmix"
+    elseif ch == "stereo" then
+        return "Stereo"
+    end
+    return "5.1"
+end
+
+local function draw_button()
+    if not btn_visible then
+        ov:remove()
+        return
+    end
+    local w, h = mp.get_osd_size()
+    if not w or w <= 0 then return end
+    local label = "Audio: " .. current_mode_label()
+    local bx = w - 155
+    local by = h - 54
+    local bw = 132
+    local bh = 30
+    local ass = assdraw.ass_new()
+    ass:new_event()
+    ass:pos(0, 0)
+    ass:append("{\\an7\\bord1\\shad0\\1c&H181412&\\1a&H55&\\3c&HFFFFFF&\\3a&HAA&}")
+    ass:draw_start()
+    ass:round_rect_cw(bx, by, bx + bw, by + bh, 14)
+    ass:draw_stop()
+    ass:new_event()
+    ass:pos(bx + bw / 2, by + bh / 2)
+    ass:append("{\\an5\\fnSegoe UI\\fs15\\b1\\1c&HFFFFFF&\\bord0\\shad0}" .. label)
+    ov.res_x = w
+    ov.res_y = h
+    ov.data = ass.text
+    ov:update()
+end
+
+local function show_button_temporarily()
+    btn_visible = true
+    draw_button()
+    if hide_timer then hide_timer:kill() end
+    hide_timer = mp.add_timeout(1.45, function()
+        btn_visible = false
+        draw_button()
+    end)
+end
+
+local function open_audio_menu()
+    local items = {
+        { label = "5.1 Native (Direct / Surround)", action = function()
+            mp.set_property("audio-channels", "5.1")
+            mp.set_property("af", "")
+            mp.osd_message("Audio: 5.1 Native", 1.5)
+        end },
+        { label = "5.1 Upmix (Stereo -> All 6 Speakers)", action = function()
+            mp.set_property("audio-channels", "5.1")
+            mp.set_property("af", UPMIX_FILTER)
+            mp.osd_message("Audio: 5.1 Upmix", 1.5)
+        end },
+        { label = "Stereo (2.0)", action = function()
+            mp.set_property("af", "")
+            mp.set_property("audio-channels", "stereo")
+            mp.osd_message("Audio: Stereo 2.0", 1.5)
+        end },
+        { label = "Toggle Repeat (" .. (mp.get_property("loop-playlist", "no") == "inf" and "On" or "Off") .. ")", action = function()
+            local cur = mp.get_property("loop-playlist", "no")
+            local nxt = (cur == "inf") and "no" or "inf"
+            mp.set_property("loop-playlist", nxt)
+            mp.osd_message("Repeat: " .. (nxt == "inf" and "On" or "Off"), 1.5)
+        end },
+    }
+
+    local tracks = mp.get_property_native("track-list") or {}
+    local cur_aid = mp.get_property_number("aid", 0)
+    for _, t in ipairs(tracks) do
+        if t.type == "audio" then
+            local mark = (t.id == cur_aid) and "* " or "  "
+            local desc = string.format(
+                "%sTrack #%d: %s (%s%s)",
+                mark,
+                t.id,
+                t.lang or "und",
+                t.codec or "audio",
+                t["demux-channel-count"] and (", " .. t["demux-channel-count"] .. "ch") or ""
+            )
+            local tid = t.id
+            table.insert(items, {
+                label = desc,
+                action = function()
+                    mp.set_property_number("aid", tid)
+                    mp.osd_message("Audio Track #" .. tid, 1.5)
+                end,
+            })
+        end
+    end
+
+    local labels = {}
+    for _, it in ipairs(items) do
+        table.insert(labels, it.label)
+    end
+
+    input.select({
+        prompt = "Audio & Playback:",
+        items = labels,
+        submit = function(idx)
+            if idx and items[idx] then
+                items[idx].action()
+                draw_button()
+            end
+        end,
+    })
+end
+
+mp.add_key_binding("a", "yt51-audio-menu", open_audio_menu)
+mp.add_key_binding("A", "yt51-audio-menu-upper", open_audio_menu)
+
+mp.observe_property("mouse-pos", "native", function(_, pos)
+    if not pos then return end
+    local w, h = mp.get_osd_size()
+    if not w or w <= 0 then return end
+    if pos.y > h * 0.65 then
+        show_button_temporarily()
+    end
+end)
+
+mp.add_key_binding("MBTN_LEFT", "yt51-audio-btn-click", function()
+    local pos = mp.get_property_native("mouse-pos")
+    local w, h = mp.get_osd_size()
+    if pos and w and h and btn_visible then
+        local bx, by, bw, bh = w - 155, h - 54, 132, 30
+        if pos.x >= bx and pos.x <= bx + bw and pos.y >= by and pos.y <= by + bh then
+            open_audio_menu()
+            return
+        end
+    end
+    mp.commandv("cycle", "pause")
+end)

@@ -16,7 +16,7 @@
     }
   }
 
-  function collectUpNextQueue(currentUrl, maxItems = 12) {
+  function collectUpNextQueue(currentUrl) {
     if (!state.autoplay) return [];
     const currentId = getVideoId(currentUrl);
     const seen = new Set(currentId ? [currentId] : []);
@@ -41,7 +41,6 @@
       if (!vid || seen.has(vid)) continue;
       seen.add(vid);
       queue.push(`${window.location.origin}/watch?v=${vid}`);
-      if (queue.length >= maxItems) break;
     }
     return queue;
   }
