@@ -6,6 +6,14 @@ Available as both a **Chrome / Edge extension** (adds a **Play in 5.1** button d
 
 ---
 
+## Why I Made This
+
+I have a 5.1 surround sound setup connected to my PC, but YouTube in a regular web browser only outputs stereo (2.0) — even on videos that have 5.1 audio tracks or when you want stereo spread across all speakers.
+
+I built **YouTube 5.1** so I can browse YouTube normally and, with one click, pause the browser video and hand it straight to `mpv` over Windows WASAPI with true 6-channel 5.1 output (or real-time stereo-to-5.1 upmixing when a video is stereo-only).
+
+---
+
 ## Screenshots
 
 ### Desktop App (`app.py`)
