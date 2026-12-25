@@ -4,6 +4,7 @@ local input = require("mp.input")
 local assdraw = require("mp.assdraw")
 
 local UPMIX_FILTER = "lavfi=[pan=5.1|FL=FL|FR=FR|FC=0.5*FL+0.5*FR|LFE=0.5*FL+0.5*FR|BL=0.7*FL|BR=0.7*FR]"
+local RIFE_VPY = mp.get_script_directory() and (mp.get_script_directory():gsub("\\", "/") .. "/rife_60fps.vpy") or "rife_60fps.vpy"
 
 local btn_visible = false
 local hide_timer = nil
@@ -163,13 +164,12 @@ local function open_audio_menu()
             mp.set_property("loop-playlist", nxt)
             mp.osd_message("Repeat: " .. (nxt == "inf" and "On" or "Off"), 1.5)
         end },
-        { label = "Toggle 60fps Smooth (" .. (mp.get_property_bool("interpolation", false) and "On" or "Off") .. ")", action = function()
-            local cur = mp.get_property_bool("interpolation", false)
+        { label = "Toggle 60fps AI RIFE (" .. (mp.get_property("vf", ""):find("vapoursynth") and "On" or "Off") .. ")", action = function()
+            local cur = mp.get_property("vf", ""):find("vapoursynth") ~= nil
             local nxt = not cur
-            mp.set_property("video-sync", nxt and "display-resample" or "audio")
-            mp.set_property_bool("interpolation", nxt)
-            mp.set_property("tscale", "oversample")
-            mp.osd_message("60fps Smooth: " .. (nxt and "On" or "Off"), 1.5)
+            local vf = "vapoursynth=file=%" .. #RIFE_VPY .. "%" .. RIFE_VPY .. ":buffered-frames=4:concurrent-frames=4"
+            mp.set_property("vf", nxt and vf or "")
+            mp.osd_message("60fps AI RIFE: " .. (nxt and "On" or "Off"), 1.5)
         end },
     }
 

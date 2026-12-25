@@ -89,7 +89,7 @@ def find_binaries() -> tuple[str | None, str | None]:
 
 
 def _build_subprocess_env(ytdlp_path: str) -> dict[str, str]:
-    """Ensure yt-dlp, ffmpeg, and deno directories are on PATH for mpv's ytdl_hook."""
+    """Ensure yt-dlp, ffmpeg, deno, and VapourSynth directories are on PATH for mpv."""
     env = os.environ.copy()
     extra_dirs: list[str] = [os.path.dirname(ytdlp_path)]
     local_app = os.environ.get("LOCALAPPDATA", "")
@@ -97,6 +97,8 @@ def _build_subprocess_env(ytdlp_path: str) -> dict[str, str]:
         for pattern in (
             os.path.join(local_app, "Microsoft", "WinGet", "Packages", "yt-dlp.FFmpeg_*", "*", "bin"),
             os.path.join(local_app, "Microsoft", "WinGet", "Packages", "DenoLand.Deno_*"),
+            os.path.join(local_app, "Programs", "Python", "Python3*", "Lib", "site-packages", "vapoursynth"),
+            os.path.join(local_app, "Programs", "Python", "Python3*"),
         ):
             extra_dirs.extend(p for p in glob.glob(pattern) if os.path.isdir(p))
     current_path = env.get("PATH", "")
@@ -121,6 +123,15 @@ def is_valid_youtube_video_url(url: str) -> bool:
     )
 
 
+def _rife_vf_arg() -> str:
+    """Return the mpv VapourSynth RIFE 60fps video filter string if rife_60fps.vpy exists."""
+    vpy = _resource_path("rife_60fps.vpy")
+    if os.path.isfile(vpy):
+        escaped = vpy.replace("\\", "/")
+        return f"vapoursynth=file=%{len(escaped)}%{escaped}:buffered-frames=4:concurrent-frames=4"
+    return ""
+
+
 def _send_to_running_mpv(
     url: str,
     upmix_stereo: bool,
@@ -130,12 +141,11 @@ def _send_to_running_mpv(
     queue: list[str] | None = None,
 ) -> bool:
     """If an mpv instance is already listening on PIPE_PATH, load the new URL and queue in-place."""
+    vf_val = _rife_vf_arg() if smooth_60fps else ""
     commands: list[dict] = [
         {"command": ["set_property", "af", UPMIX_FILTER if upmix_stereo else ""]},
         {"command": ["set_property", "loop-playlist", "inf" if repeat else "no"]},
-        {"command": ["set_property", "vf", ""]},
-        {"command": ["set_property", "video-sync", "display-resample" if smooth_60fps else "audio"]},
-        {"command": ["set_property", "interpolation", smooth_60fps]},
+        {"command": ["set_property", "vf", vf_val]},
         {"command": ["set_property", "ytdl-raw-options", raw_opts]},
         {"command": ["loadfile", url, "replace"]},
     ]
@@ -172,7 +182,7 @@ def _base_mpv_cmd(
         mpv_path,
         "--ao=wasapi",
         "--audio-channels=5.1",
-        "--hwdec=auto-safe",
+        "--hwdec=auto-copy",
         f"--ytdl-format={YTDL_FORMAT}",
         f"--ytdl-raw-options={raw_opts}",
         f"--script-opts=ytdl_hook-ytdl_path={ytdlp_path},{OSC_SCRIPT_OPTS}",
@@ -187,7 +197,9 @@ def _base_mpv_cmd(
     if repeat:
         cmd.append("--loop-playlist=inf")
     if smooth_60fps:
-        cmd.extend(["--video-sync=display-resample", "--interpolation", "--tscale=oversample"])
+        vf_arg = _rife_vf_arg()
+        if vf_arg:
+            cmd.append(f"--vf={vf_arg}")
     if upmix_stereo:
         cmd.append(f"--af={UPMIX_FILTER}")
     return cmd
