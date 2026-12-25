@@ -1,24 +1,76 @@
-# YouTube 5.1 Browser & Player
+# YouTube 5.1 — Browser Extension & Desktop Player
 
-Browse real YouTube inside a desktop window and play videos in **5.1 surround sound** using `mpv` + `yt-dlp` over Windows WASAPI.
+Browse YouTube normally and hand off playback to `mpv` + `yt-dlp` configured for **5.1 surround sound** over Windows WASAPI.
+
+Available as both a **Chrome / Edge extension** (adds a **Play in 5.1** button directly under YouTube videos) and a **standalone desktop app** (`pywebview`).
+
+---
+
+## Screenshots
+
+### Desktop App (`app.py`)
+![YouTube 5.1 Desktop App](docs/screenshots/desktop-app.png)
+
+### Borderless `mpv` Player with Minimal Translucent Controls
+![mpv 5.1 Player](docs/screenshots/mpv-player.png)
+
+---
+
+## How It Works
+
+1. Click **Play in 5.1** (in the Chrome/Edge action bar under the video, or in the desktop app's bottom-right overlay).
+2. The browser video pauses automatically.
+3. `mpv` launches borderless (`--no-border`) with `--ao=wasapi --audio-channels=5.1` and requests the highest available surround audio track via `yt-dlp`:
+   ```text
+   bestvideo+bestaudio[audio_channels>=6] / ec-3 / ac-3 / best
+   ```
+4. If a video only has stereo audio, check **Upmix** / **Upmix stereo** to route it across all 6 channels using FFmpeg's `pan=5.1` filter (`FL`, `FR`, `FC`, `LFE`, `BL`, `BR`).
+
+---
 
 ## Setup (Windows)
 
-1. Make sure **Python 3.10+** is installed.
-2. Double-click **`setup.bat`** (installs `pywebview`, `yt-dlp`, and `mpv`).
-3. In Windows **Sound settings → More sound settings**, select your speaker/HDMI/AV receiver → **Configure** → **5.1 Surround**.
+### 1. Install Dependencies
+Make sure **Python 3.10+** is installed, then run **`setup.bat`** (installs `pywebview`, `yt-dlp`, `ffmpeg`, `deno`, and `mpv`):
+```bat
+setup.bat
+```
 
-## Usage (Desktop App)
+### 2. Enable 5.1 Surround in Windows
+Open **Sound settings → More sound settings**, select your speaker, S/PDIF, or HDMI/AV receiver output → **Configure** → **5.1 Surround**.
 
-1. Double-click **`run.bat`**.
-2. Browse or search YouTube normally.
-3. Open any video and click **`Play in 5.1`** in the bottom-right corner.
-   - If the video has a native 5.1 audio track, `mpv` will play all 6 channels.
-   - If the video is stereo-only, check **`Upmix stereo`** to spread it across your 5.1 speakers.
+---
 
-## Usage (Chrome / Edge Extension)
+## Usage
 
-1. Double-click **`install_extension.bat`** (already registered if setup was run).
+### Option A: Chrome / Edge Extension (Recommended)
+1. Run **`install_extension.bat`** to register the `com.yt51.player` Native Messaging Host for Chrome and Edge.
 2. Open `chrome://extensions` or `edge://extensions` and enable **Developer mode**.
-3. Click **Load unpacked** and select the **`extension`** folder.
-4. Open any YouTube video — a **`Play in 5.1`** button (and **`Upmix`** toggle) will appear under the video. Clicking it pauses the browser video and opens it in `mpv` with 5.1 sound.
+3. Click **Load unpacked** and select the **`extension/`** folder.
+4. Open any YouTube video and click **Play in 5.1** under the player.
+
+### Option B: Standalone Desktop App
+1. Run **`run.bat`** (or `python app.py`).
+2. Browse YouTube and click **Play in 5.1** in the bottom-right corner on any video or Short.
+
+### Useful `mpv` Shortcuts
+| Key | Action |
+| :--- | :--- |
+| `F` or Double-Click | Toggle fullscreen |
+| `Space` | Play / Pause |
+| `←` / `→` | Seek 5 seconds |
+| `9` / `0` | Volume down / up |
+| `Q` | Close player |
+
+---
+
+## Project Structure
+
+| Path | Purpose |
+| :--- | :--- |
+| `app.py` | Desktop WebView2 app, binary discovery, and `mpv` 5.1 launcher |
+| `extension/` | Chrome & Edge Manifest V3 extension (`manifest.json`, `content.js`, `background.js`, `styles.css`) |
+| `native_host.py` / `native_host.bat` | Native Messaging bridge used by the browser extension |
+| `install_extension.bat` | Registers `com.yt51.player` in Windows Registry for Chrome & Edge |
+| `setup.bat` | Installs `pywebview`, `yt-dlp`, and `mpv` via `pip` and `winget` |
+| `run.bat` | Launches the standalone desktop app |
