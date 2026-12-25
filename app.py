@@ -16,11 +16,15 @@ import threading
 import urllib.parse
 
 
-# Preferred format order: true 6-channel / Dolby / Opus 5.1 first, then best available.
+# Preferred format order: 60fps + true 6-channel / Dolby / Opus 5.1 first, then best available.
 YTDL_FORMAT = (
+    "bestvideo[fps>=50]+bestaudio[audio_channels>=6]/"
+    "bestvideo[fps>=50]+bestaudio[acodec*=ec-3]/"
+    "bestvideo[fps>=50]+bestaudio[acodec*=ac-3]/"
     "bestvideo+bestaudio[audio_channels>=6]/"
     "bestvideo+bestaudio[acodec*=ec-3]/"
     "bestvideo+bestaudio[acodec*=ac-3]/"
+    "bestvideo[fps>=50]+bestaudio/"
     "bestvideo+bestaudio/best"
 )
 
@@ -121,6 +125,7 @@ def _send_to_running_mpv(
     url: str,
     upmix_stereo: bool,
     repeat: bool,
+    smooth_60fps: bool,
     raw_opts: str,
     queue: list[str] | None = None,
 ) -> bool:
@@ -128,6 +133,8 @@ def _send_to_running_mpv(
     commands: list[dict] = [
         {"command": ["set_property", "af", UPMIX_FILTER if upmix_stereo else ""]},
         {"command": ["set_property", "loop-playlist", "inf" if repeat else "no"]},
+        {"command": ["set_property", "video-sync", "display-resample" if smooth_60fps else "audio"]},
+        {"command": ["set_property", "interpolation", smooth_60fps]},
         {"command": ["set_property", "ytdl-raw-options", raw_opts]},
         {"command": ["loadfile", url, "replace"]},
     ]
@@ -157,12 +164,14 @@ def _base_mpv_cmd(
     raw_opts: str = "no-write-subs=",
     upmix_stereo: bool = False,
     repeat: bool = False,
+    smooth_60fps: bool = False,
 ) -> list[str]:
     """Build the common mpv command-line arguments for 5.1 WASAPI playback."""
     cmd = [
         mpv_path,
         "--ao=wasapi",
         "--audio-channels=5.1",
+        "--hwdec=auto-safe",
         f"--ytdl-format={YTDL_FORMAT}",
         f"--ytdl-raw-options={raw_opts}",
         f"--script-opts=ytdl_hook-ytdl_path={ytdlp_path},{OSC_SCRIPT_OPTS}",
@@ -176,6 +185,8 @@ def _base_mpv_cmd(
         cmd.append(f"--script={audio_lua}")
     if repeat:
         cmd.append("--loop-playlist=inf")
+    if smooth_60fps:
+        cmd.extend(["--video-sync=display-resample", "--interpolation", "--tscale=oversample"])
     if upmix_stereo:
         cmd.append(f"--af={UPMIX_FILTER}")
     return cmd
@@ -193,6 +204,7 @@ class Api:
         url: str,
         upmix_stereo: bool = False,
         repeat: bool = False,
+        smooth_60fps: bool = False,
         play_playlist: bool | None = None,
         queue: list[str] | None = None,
         detached: bool = False,
@@ -211,7 +223,7 @@ class Api:
         clean_queue = [] if use_playlist else [u for u in (queue or []) if is_valid_youtube_video_url(u)]
 
         with self._lock:
-            if _send_to_running_mpv(url, upmix_stereo, repeat, raw_opts, clean_queue):
+            if _send_to_running_mpv(url, upmix_stereo, repeat, smooth_60fps, raw_opts, clean_queue):
                 return {"ok": True}
 
             mpv_path, ytdlp_path = find_binaries()
@@ -220,7 +232,7 @@ class Api:
             if not ytdlp_path:
                 return {"ok": False, "error": "yt-dlp not found (run setup.bat)"}
 
-            cmd = _base_mpv_cmd(mpv_path, ytdlp_path, raw_opts, upmix_stereo, repeat)
+            cmd = _base_mpv_cmd(mpv_path, ytdlp_path, raw_opts, upmix_stereo, repeat, smooth_60fps)
             cmd.append(url)
             cmd.extend(clean_queue)
 

@@ -5,6 +5,7 @@
     upmix: false,
     repeat: false,
     autoplay: true,
+    smooth60: false,
   };
 
   function getVideoId(urlStr) {
@@ -73,6 +74,7 @@
         url,
         upmix: state.upmix,
         repeat: state.repeat,
+        smooth_60fps: state.smooth60,
         play_playlist: playPlaylist,
         queue,
       },
@@ -136,6 +138,15 @@
     autoChk.addEventListener('change', () => { state.autoplay = autoChk.checked; });
     autoLabel.append(autoChk, document.createTextNode('Autoplay'));
 
+    const fpsLabel = document.createElement('label');
+    fpsLabel.className = 'yt51-ext-toggle';
+    fpsLabel.title = 'Smooth 60fps GPU interpolation for 24/30fps videos';
+    const fpsChk = document.createElement('input');
+    fpsChk.type = 'checkbox';
+    fpsChk.checked = state.smooth60;
+    fpsChk.addEventListener('change', () => { state.smooth60 = fpsChk.checked; });
+    fpsLabel.append(fpsChk, document.createTextNode('60fps'));
+
     const linkBtn = document.createElement('button');
     linkBtn.type = 'button';
     linkBtn.className = 'yt51-ext-chip-btn';
@@ -151,7 +162,7 @@
     const status = document.createElement('span');
     status.className = 'yt51-ext-status';
 
-    wrap.append(btn, plBtn, upmixLabel, repeatLabel, autoLabel, linkBtn, linkInput, status);
+    wrap.append(btn, plBtn, upmixLabel, repeatLabel, autoLabel, fpsLabel, linkBtn, linkInput, status);
 
     let clearTimer = null;
     function setStatus(text) {

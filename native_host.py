@@ -38,12 +38,14 @@ def main() -> int:
     url = msg.get("url", "")
     upmix = bool(msg.get("upmix", False))
     repeat = bool(msg.get("repeat", False))
+    smooth_60fps = bool(msg.get("smooth_60fps", False))
     play_playlist = msg.get("play_playlist")
     queue = msg.get("queue") or []
     res = Api().play_51(
         url,
         upmix_stereo=upmix,
         repeat=repeat,
+        smooth_60fps=smooth_60fps,
         play_playlist=play_playlist,
         queue=queue,
         detached=True,

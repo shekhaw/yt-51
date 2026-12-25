@@ -163,6 +163,14 @@ local function open_audio_menu()
             mp.set_property("loop-playlist", nxt)
             mp.osd_message("Repeat: " .. (nxt == "inf" and "On" or "Off"), 1.5)
         end },
+        { label = "Toggle 60fps Smooth (" .. (mp.get_property_bool("interpolation", false) and "On" or "Off") .. ")", action = function()
+            local cur = mp.get_property_bool("interpolation", false)
+            local nxt = not cur
+            mp.set_property("video-sync", nxt and "display-resample" or "audio")
+            mp.set_property_bool("interpolation", nxt)
+            mp.set_property("tscale", "oversample")
+            mp.osd_message("60fps Smooth: " .. (nxt and "On" or "Off"), 1.5)
+        end },
     }
 
     local tracks = mp.get_property_native("track-list") or {}
