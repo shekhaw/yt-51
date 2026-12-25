@@ -32,8 +32,8 @@ I built **YouTube 5.1** so I can browse YouTube normally and, with one click, pa
    ```
 4. **Controls**:
    - **Autoplay**: Enabled by default—automatically queues YouTube's Up Next videos into `mpv` so the next video plays automatically when the current one ends.
-   - **60fps**: Prefers native 60fps streams and enables GPU motion resampling (`--interpolation --tscale=oversample`) for 24/30fps videos.
-   - **Audio Selector**: Press **`A`** (or click **`Audio`** on the player bar) to open a selectable list for **5.1 Native**, **5.1 Upmix**, **Stereo**, **60fps Smooth**, or switching audio tracks.
+   - **48fps**: Uses VapourSynth RIFE AI on your GPU to interpolate 24/30fps videos to 48fps (pair with `1080p` or `720p` for best performance).
+   - **Audio Selector**: Press **`A`** (or click **`Audio`** on the player bar) to open a selectable list for **5.1 Native**, **5.1 Upmix**, **Stereo**, **48fps AI RIFE**, or switching audio tracks.
    - **Upmix**: Routes stereo audio across all 6 channels using FFmpeg's `pan=5.1` filter (`FL`, `FR`, `FC`, `LFE`, `BL`, `BR`).
    - **Repeat**: Loops the current video or entire playlist (`--loop-playlist=inf`).
    - **Playlist**: Appears when viewing a playlist or `list=` URL to queue all tracks in `mpv`.

@@ -142,12 +142,12 @@
 
     const fpsLabel = document.createElement('label');
     fpsLabel.className = 'yt51-ext-toggle';
-    fpsLabel.title = 'AI 60fps RIFE interpolation on your GPU';
+    fpsLabel.title = 'AI 48fps RIFE interpolation on your GPU';
     const fpsChk = document.createElement('input');
     fpsChk.type = 'checkbox';
     fpsChk.checked = state.smooth60;
     fpsChk.addEventListener('change', () => { state.smooth60 = fpsChk.checked; });
-    fpsLabel.append(fpsChk, document.createTextNode('60fps'));
+    fpsLabel.append(fpsChk, document.createTextNode('48fps'));
 
     const resSelect = document.createElement('select');
     resSelect.className = 'yt51-ext-select';
