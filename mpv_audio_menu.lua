@@ -4,6 +4,7 @@ local input = require("mp.input")
 local assdraw = require("mp.assdraw")
 
 local UPMIX_FILTER = "lavfi=[pan=5.1|FL=FL|FR=FR|FC=0.5*FL+0.5*FR|LFE=0.5*FL+0.5*FR|BL=0.7*FL|BR=0.7*FR]"
+local SMOOTH_60_VF = "lavfi=[minterpolate=fps=60:mi_mode=mci:mc_mode=obmc:me_mode=epzs]"
 
 local btn_visible = false
 local hide_timer = nil
@@ -163,12 +164,10 @@ local function open_audio_menu()
             mp.set_property("loop-playlist", nxt)
             mp.osd_message("Repeat: " .. (nxt == "inf" and "On" or "Off"), 1.5)
         end },
-        { label = "Toggle 60fps Smooth (" .. (mp.get_property_bool("interpolation", false) and "On" or "Off") .. ")", action = function()
-            local cur = mp.get_property_bool("interpolation", false)
+        { label = "Toggle 60fps Smooth (" .. (mp.get_property("vf", ""):find("minterpolate") and "On" or "Off") .. ")", action = function()
+            local cur = mp.get_property("vf", ""):find("minterpolate") ~= nil
             local nxt = not cur
-            mp.set_property("video-sync", nxt and "display-resample" or "audio")
-            mp.set_property_bool("interpolation", nxt)
-            mp.set_property("tscale", "oversample")
+            mp.set_property("vf", nxt and SMOOTH_60_VF or "")
             mp.osd_message("60fps Smooth: " .. (nxt and "On" or "Off"), 1.5)
         end },
     }

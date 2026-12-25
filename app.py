@@ -51,6 +51,9 @@ UPMIX_FILTER = (
     "BL=0.7*FL|BR=0.7*FR]"
 )
 
+# Real motion-compensated 60fps frame interpolation filter (built into mpv's FFmpeg).
+SMOOTH_60_VF = "lavfi=[minterpolate=fps=60:mi_mode=mci:mc_mode=obmc:me_mode=epzs]"
+
 PIPE_PATH = r"\\.\pipe\yt51_mpv"
 
 
@@ -133,8 +136,7 @@ def _send_to_running_mpv(
     commands: list[dict] = [
         {"command": ["set_property", "af", UPMIX_FILTER if upmix_stereo else ""]},
         {"command": ["set_property", "loop-playlist", "inf" if repeat else "no"]},
-        {"command": ["set_property", "video-sync", "display-resample" if smooth_60fps else "audio"]},
-        {"command": ["set_property", "interpolation", smooth_60fps]},
+        {"command": ["set_property", "vf", SMOOTH_60_VF if smooth_60fps else ""]},
         {"command": ["set_property", "ytdl-raw-options", raw_opts]},
         {"command": ["loadfile", url, "replace"]},
     ]
@@ -186,7 +188,7 @@ def _base_mpv_cmd(
     if repeat:
         cmd.append("--loop-playlist=inf")
     if smooth_60fps:
-        cmd.extend(["--video-sync=display-resample", "--interpolation", "--tscale=oversample"])
+        cmd.append(f"--vf={SMOOTH_60_VF}")
     if upmix_stereo:
         cmd.append(f"--af={UPMIX_FILTER}")
     return cmd
