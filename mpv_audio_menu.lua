@@ -1,4 +1,4 @@
--- Interactive Audio Mode & Track Selector for YouTube 5.1 (mpv 0.42+)
+-- Interactive Audio, 48fps AI RIFE, Loading Bar & Picture Controls for YouTube 5.1 (mpv 0.42+)
 local mp = require("mp")
 local input = require("mp.input")
 local assdraw = require("mp.assdraw")
@@ -43,7 +43,6 @@ local function draw_loading()
     ass:pos(w / 2, by + 21)
     ass:append("{\\an5\\fnSegoe UI\\fs17\\b1\\1c&HFFFFFF&\\bord0\\shad0}Loading 5.1 stream...")
 
-    -- Track background
     ass:new_event()
     ass:pos(0, 0)
     ass:append("{\\an7\\bord0\\shad0\\1c&HFFFFFF&\\1a&HCC&}")
@@ -51,7 +50,6 @@ local function draw_loading()
     ass:round_rect_cw(bar_x, bar_y, bar_x + bar_w, bar_y + 6, 3)
     ass:draw_stop()
 
-    -- Animated accent bar
     ass:new_event()
     ass:pos(0, 0)
     ass:append("{\\an7\\bord0\\shad0\\1c&H552DFF&\\1a&H00&}")
@@ -103,6 +101,16 @@ local function current_mode_label()
     return "5.1"
 end
 
+local function get_btn_rects(w, h)
+    local bh = 30
+    local by = h - 54
+    local abw = 128
+    local abx = w - 150
+    local pbw = 94
+    local pbx = abx - pbw - 10
+    return abx, by, abw, bh, pbx, by, pbw, bh
+end
+
 local function draw_button()
     if not btn_visible then
         ov:remove()
@@ -110,21 +118,32 @@ local function draw_button()
     end
     local w, h = mp.get_osd_size()
     if not w or w <= 0 then return end
-    local label = "Audio: " .. current_mode_label()
-    local bx = w - 155
-    local by = h - 54
-    local bw = 132
-    local bh = 30
+    local abx, aby, abw, abh, pbx, pby, pbw, pbh = get_btn_rects(w, h)
+    local alabel = "Audio: " .. current_mode_label()
+
     local ass = assdraw.ass_new()
+    -- Audio pill
     ass:new_event()
     ass:pos(0, 0)
     ass:append("{\\an7\\bord1\\shad0\\1c&H181412&\\1a&H55&\\3c&HFFFFFF&\\3a&HAA&}")
     ass:draw_start()
-    ass:round_rect_cw(bx, by, bx + bw, by + bh, 14)
+    ass:round_rect_cw(abx, aby, abx + abw, aby + abh, 14)
     ass:draw_stop()
     ass:new_event()
-    ass:pos(bx + bw / 2, by + bh / 2)
-    ass:append("{\\an5\\fnSegoe UI\\fs15\\b1\\1c&HFFFFFF&\\bord0\\shad0}" .. label)
+    ass:pos(abx + abw / 2, aby + abh / 2)
+    ass:append("{\\an5\\fnSegoe UI\\fs14\\b1\\1c&HFFFFFF&\\bord0\\shad0}" .. alabel)
+
+    -- Picture pill
+    ass:new_event()
+    ass:pos(0, 0)
+    ass:append("{\\an7\\bord1\\shad0\\1c&H181412&\\1a&H55&\\3c&HFFFFFF&\\3a&HAA&}")
+    ass:draw_start()
+    ass:round_rect_cw(pbx, pby, pbx + pbw, pby + pbh, 14)
+    ass:draw_stop()
+    ass:new_event()
+    ass:pos(pbx + pbw / 2, pby + pbh / 2)
+    ass:append("{\\an5\\fnSegoe UI\\fs14\\b1\\1c&HFFFFFF&\\bord0\\shad0}Picture")
+
     ov.res_x = w
     ov.res_y = h
     ov.data = ass.text
@@ -139,6 +158,92 @@ local function show_button_temporarily()
         btn_visible = false
         draw_button()
     end)
+end
+
+local function clamp(val, lo, hi)
+    if val < lo then return lo end
+    if val > hi then return hi end
+    return val
+end
+
+local function adj_prop(prop, delta, lo, hi, label)
+    local cur = mp.get_property_number(prop, 0)
+    local nxt = clamp(math.floor((cur + delta) * 100 + 0.5) / 100, lo, hi)
+    mp.set_property_number(prop, nxt)
+    mp.osd_message(label .. ": " .. tostring(nxt), 1.2)
+end
+
+local open_picture_menu
+open_picture_menu = function(keep_open_idx)
+    local sharp = mp.get_property_number("sharpen", 0)
+    local cont = mp.get_property_number("contrast", 0)
+    local sat = mp.get_property_number("saturation", 0)
+    local gam = mp.get_property_number("gamma", 0)
+    local bri = mp.get_property_number("brightness", 0)
+    local deb = mp.get_property_bool("deband", false)
+
+    local items = {
+        { label = string.format("Sharpness: %.2f  [ +0.25 ]", sharp), reopen = true, action = function() adj_prop("sharpen", 0.25, 0, 2.0, "Sharpness") end },
+        { label = string.format("Sharpness: %.2f  [ -0.25 ]", sharp), reopen = true, action = function() adj_prop("sharpen", -0.25, 0, 2.0, "Sharpness") end },
+        { label = string.format("Contrast: %d  [ +5 ]", cont), reopen = true, action = function() adj_prop("contrast", 5, -100, 100, "Contrast") end },
+        { label = string.format("Contrast: %d  [ -5 ]", cont), reopen = true, action = function() adj_prop("contrast", -5, -100, 100, "Contrast") end },
+        { label = string.format("Saturation: %d  [ +5 ]", sat), reopen = true, action = function() adj_prop("saturation", 5, -100, 100, "Saturation") end },
+        { label = string.format("Saturation: %d  [ -5 ]", sat), reopen = true, action = function() adj_prop("saturation", -5, -100, 100, "Saturation") end },
+        { label = string.format("Highlights / Gamma: %d  [ +5 ]", gam), reopen = true, action = function() adj_prop("gamma", 5, -100, 100, "Highlights/Gamma") end },
+        { label = string.format("Highlights / Gamma: %d  [ -5 ]", gam), reopen = true, action = function() adj_prop("gamma", -5, -100, 100, "Highlights/Gamma") end },
+        { label = string.format("Brightness: %d  [ +5 ]", bri), reopen = true, action = function() adj_prop("brightness", 5, -100, 100, "Brightness") end },
+        { label = string.format("Brightness: %d  [ -5 ]", bri), reopen = true, action = function() adj_prop("brightness", -5, -100, 100, "Brightness") end },
+        { label = "Details / Deband: " .. (deb and "On (Toggle Off)" or "Off (Toggle On)"), reopen = true, action = function()
+            mp.set_property_bool("deband", not deb)
+            mp.osd_message("Details/Deband: " .. (not deb and "On" or "Off"), 1.2)
+        end },
+        { label = "Preset: Crisp & Vivid", reopen = false, action = function()
+            mp.set_property_number("sharpen", 0.5)
+            mp.set_property_number("contrast", 10)
+            mp.set_property_number("saturation", 14)
+            mp.set_property_number("gamma", 4)
+            mp.set_property_number("brightness", 0)
+            mp.set_property_bool("deband", true)
+            mp.osd_message("Picture: Crisp & Vivid", 1.5)
+        end },
+        { label = "Preset: Cinema", reopen = false, action = function()
+            mp.set_property_number("sharpen", 0.25)
+            mp.set_property_number("contrast", 6)
+            mp.set_property_number("saturation", 5)
+            mp.set_property_number("gamma", -4)
+            mp.set_property_number("brightness", 0)
+            mp.set_property_bool("deband", true)
+            mp.osd_message("Picture: Cinema", 1.5)
+        end },
+        { label = "Reset All Picture Settings", reopen = false, action = function()
+            mp.set_property_number("sharpen", 0)
+            mp.set_property_number("contrast", 0)
+            mp.set_property_number("saturation", 0)
+            mp.set_property_number("gamma", 0)
+            mp.set_property_number("brightness", 0)
+            mp.set_property_bool("deband", false)
+            mp.osd_message("Picture: Reset", 1.5)
+        end },
+    }
+
+    local labels = {}
+    for _, it in ipairs(items) do
+        table.insert(labels, it.label)
+    end
+
+    input.select({
+        prompt = "Picture & Image Controls (Esc to close):",
+        items = labels,
+        default_item = keep_open_idx,
+        submit = function(idx)
+            if idx and items[idx] then
+                items[idx].action()
+                if items[idx].reopen then
+                    mp.add_timeout(0.05, function() open_picture_menu(idx) end)
+                end
+            end
+        end,
+    })
 end
 
 local function open_audio_menu()
@@ -170,6 +275,9 @@ local function open_audio_menu()
             local vf = "vapoursynth=file=%" .. #RIFE_VPY .. "%" .. RIFE_VPY .. ":buffered-frames=4:concurrent-frames=4"
             mp.set_property("vf", nxt and vf or "")
             mp.osd_message("48fps AI RIFE: " .. (nxt and "On" or "Off"), 1.5)
+        end },
+        { label = "Picture / Image Controls...", action = function()
+            mp.add_timeout(0.05, function() open_picture_menu(1) end)
         end },
     }
 
@@ -216,6 +324,8 @@ end
 
 mp.add_key_binding("a", "yt51-audio-menu", open_audio_menu)
 mp.add_key_binding("A", "yt51-audio-menu-upper", open_audio_menu)
+mp.add_key_binding("v", "yt51-picture-menu", function() open_picture_menu(1) end)
+mp.add_key_binding("V", "yt51-picture-menu-upper", function() open_picture_menu(1) end)
 
 mp.observe_property("mouse-pos", "native", function(_, pos)
     if not pos then return end
@@ -226,13 +336,17 @@ mp.observe_property("mouse-pos", "native", function(_, pos)
     end
 end)
 
-mp.add_key_binding("MBTN_LEFT", "yt51-audio-btn-click", function()
+mp.add_key_binding("MBTN_LEFT", "yt51-btn-click", function()
     local pos = mp.get_property_native("mouse-pos")
     local w, h = mp.get_osd_size()
     if pos and w and h and btn_visible then
-        local bx, by, bw, bh = w - 155, h - 54, 132, 30
-        if pos.x >= bx and pos.x <= bx + bw and pos.y >= by and pos.y <= by + bh then
+        local abx, aby, abw, abh, pbx, pby, pbw, pbh = get_btn_rects(w, h)
+        if pos.x >= abx and pos.x <= abx + abw and pos.y >= aby and pos.y <= aby + abh then
             open_audio_menu()
+            return
+        end
+        if pos.x >= pbx and pos.x <= pbx + pbw and pos.y >= pby and pos.y <= pby + pbh then
+            open_picture_menu(1)
             return
         end
     end
