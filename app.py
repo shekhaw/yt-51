@@ -113,20 +113,9 @@ def _build_subprocess_env(ytdlp_path: str) -> dict[str, str]:
 
 
 def is_valid_youtube_video_url(url: str) -> bool:
-    """Validate that url is an http(s) YouTube or YouTube Music video/playlist URL."""
+    """Validate that url is an http(s) URL suitable for mpv / yt-dlp."""
     parsed = urllib.parse.urlparse(url)
-    if parsed.scheme not in ("http", "https"):
-        return False
-    host = (parsed.hostname or "").lower()
-    if not (host == "youtube.com" or host.endswith(".youtube.com") or host == "youtu.be"):
-        return False
-    return (
-        "/watch" in parsed.path
-        or "/shorts/" in parsed.path
-        or "/playlist" in parsed.path
-        or "list=" in parsed.query
-        or host == "youtu.be"
-    )
+    return parsed.scheme in ("http", "https") and bool(parsed.netloc)
 
 
 def _rife_vf_arg() -> str:
@@ -234,13 +223,15 @@ class Api:
     ) -> dict:
         """Reuse an open mpv instance via IPC or launch a new one in 5.1."""
         if not is_valid_youtube_video_url(url):
-            return {"ok": False, "error": "Not a YouTube video or playlist URL"}
+            return {"ok": False, "error": "Invalid http(s) URL"}
 
         parsed = urllib.parse.urlparse(url)
+        host = (parsed.hostname or "").lower()
+        is_yt = host == "youtube.com" or host.endswith(".youtube.com") or host == "youtu.be"
         use_playlist = (
             play_playlist
             if play_playlist is not None
-            else ("/playlist" in parsed.path or ("list=" in parsed.query and "/watch" not in parsed.path))
+            else (is_yt and ("/playlist" in parsed.path or ("list=" in parsed.query and "/watch" not in parsed.path)))
         )
         raw_opts = "yes-playlist=,no-write-subs=" if use_playlist else "no-write-subs="
         ytdl_fmt = build_ytdl_format(max_height)

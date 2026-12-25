@@ -5,18 +5,21 @@
   "description": "Adds Play in 5.1 controls under YouTube & YouTube Music videos, on mini thumbnails, and for playlists with Repeat & Upmix.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuQsK7LpIB7+LWOlkBZrQyEfF4a5pJRqXem+i3VBhtjvOF9AItX9GrM3rOyzpTYqFBCcrIBOjAKMUrsJRSEnjPA5jicnuWIQONSEzfJ7mRnBRMwoQSf4jIenCDKtsUKjW/tqr7jYKFA0xPSAkyd5Qyh3syxV5NhPWqkAQBLPfkvMLcER4OxonHeYXdzOi35bd2r1fGSqQaHyDBh454fx6eHJo/Xa2fQL4PyO3pU2ONkzh1Y9IaH2RLwPMntEQhPZEF9TAFlkv27rCqXDxc9+3mxLkwZU+qsG8d1cl2p6iMiwOI7+rxCOJP9FimqSep4ZvQOB8euCUzZywEuQAv4g8MQIDAQAB",
   "permissions": [
-    "nativeMessaging"
+    "nativeMessaging",
+    "activeTab"
   ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Play in 5.1 (mpv)"
+  },
   "background": {
     "service_worker": "background.js"
   },
   "content_scripts": [
     {
       "matches": [
-        "https://www.youtube.com/*",
-        "https://youtube.com/*",
-        "https://m.youtube.com/*",
-        "https://music.youtube.com/*"
+        "https://*/*",
+        "http://*/*"
       ],
       "js": [
         "content.js"

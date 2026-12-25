@@ -1,5 +1,6 @@
 (() => {
   const CONTAINER_ID = 'yt51-ext-wrap';
+  let dismissedFloating = false;
 
   const state = {
     upmix: false,
@@ -49,13 +50,32 @@
     return queue;
   }
 
+  function isYouTubeSite() {
+    const h = window.location.hostname.toLowerCase();
+    return h === 'youtube.com' || h.endsWith('.youtube.com') || h === 'youtu.be';
+  }
+
   function isPlayablePage() {
+    if (!isYouTubeSite()) {
+      return document.querySelectorAll('video').length > 0;
+    }
     const p = window.location.pathname;
     return p.startsWith('/watch') || p.startsWith('/shorts/') || p.startsWith('/playlist');
   }
 
   function hasPlaylistInPage() {
-    return window.location.href.includes('list=') || window.location.pathname.startsWith('/playlist');
+    return isYouTubeSite() && (window.location.href.includes('list=') || window.location.pathname.startsWith('/playlist'));
+  }
+
+  function getDirectVideoOrPageUrl() {
+    if (isYouTubeSite()) return window.location.href;
+    for (const v of document.querySelectorAll('video')) {
+      const src = v.currentSrc || v.src || '';
+      if (src && !src.startsWith('blob:') && /\.(mp4|webm|mkv|m3u8|mpd)(\?|$)/i.test(src)) {
+        return src;
+      }
+    }
+    return window.location.href;
   }
 
   function pauseBrowserVideo() {
@@ -68,7 +88,7 @@
 
   function sendPlay(url, playPlaylist = null, onResult = null) {
     pauseBrowserVideo();
-    const queue = playPlaylist ? [] : collectUpNextQueue(url);
+    const queue = isYouTubeSite() && !playPlaylist ? collectUpNextQueue(url) : [];
     chrome.runtime.sendMessage(
       {
         action: 'play_51',
@@ -203,11 +223,12 @@
     }
 
     btn.addEventListener('click', () => {
-      if (!isPlayablePage()) {
+      if (!isPlayablePage() && isYouTubeSite()) {
         setStatus('Open a video or playlist first');
         return;
       }
-      triggerPlay(window.location.href, window.location.pathname.startsWith('/playlist'));
+      const targetUrl = getDirectVideoOrPageUrl();
+      triggerPlay(targetUrl, isYouTubeSite() && window.location.pathname.startsWith('/playlist'));
     });
 
     plBtn.addEventListener('click', () => {
@@ -286,10 +307,36 @@
   }
 
   function mount() {
-    injectThumbnailButtons();
+    if (isYouTubeSite()) {
+      injectThumbnailButtons();
+    }
 
     const existing = document.getElementById(CONTAINER_ID);
     const onMusic = window.location.hostname === 'music.youtube.com';
+
+    if (!isYouTubeSite()) {
+      if (dismissedFloating || document.querySelectorAll('video').length === 0) {
+        if (existing) existing.remove();
+        return;
+      }
+      if (existing) return;
+      if (!document.body) return;
+      const controls = createControls();
+      controls.classList.add('yt51-ext-floating');
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'yt51-ext-close';
+      closeBtn.textContent = '×';
+      closeBtn.title = 'Hide bar on this page';
+      closeBtn.addEventListener('click', () => {
+        dismissedFloating = true;
+        controls.remove();
+      });
+      controls.appendChild(closeBtn);
+      document.body.appendChild(controls);
+      return;
+    }
+
     if (!isPlayablePage() && !onMusic) {
       if (existing) existing.remove();
       return;

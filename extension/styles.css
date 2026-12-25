@@ -148,3 +148,46 @@ ytmusic-two-row-item-renderer:hover .yt51-thumb-btn,
   border-color: #ff2d55;
   transform: scale(1.05);
 }
+
+/* Floating bar for non-YouTube video websites */
+.yt51-ext-floating {
+  position: fixed;
+  bottom: 18px;
+  right: 18px;
+  z-index: 2147483647;
+  padding: 8px 12px;
+  margin-left: 0;
+  border-radius: 999px;
+  background: rgba(18, 18, 22, 0.88);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  color: #ffffff;
+}
+
+.yt51-ext-floating .yt51-ext-toggle,
+.yt51-ext-floating .yt51-ext-chip-btn,
+.yt51-ext-floating .yt51-ext-select {
+  background: rgba(255, 255, 255, 0.12);
+  color: #f4f4f5;
+}
+
+.yt51-ext-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #a1a1aa;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.yt51-ext-close:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}

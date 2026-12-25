@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Play in 5.1</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 14px;
+      width: 290px;
+      background: #141418;
+      color: #f4f4f5;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 13px;
+    }
+    .title {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+      align-items: center;
+    }
+    label.chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      cursor: pointer;
+      font-size: 12px;
+      user-select: none;
+    }
+    select {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: none;
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      outline: none;
+    }
+    select option { background: #18181b; }
+    button.play {
+      width: 100%;
+      padding: 9px 14px;
+      border: none;
+      border-radius: 999px;
+      background: #ff2d55;
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button.play:hover { background: #e02448; }
+    .status {
+      margin-top: 8px;
+      font-size: 12px;
+      color: #a1a1aa;
+      min-height: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="title">YouTube 5.1 Player</div>
+  <div class="row">
+    <label class="chip"><input id="upmix" type="checkbox">Upmix</label>
+    <label class="chip"><input id="repeat" type="checkbox">Repeat</label>
+    <label class="chip"><input id="fps48" type="checkbox">48fps</label>
+    <select id="res">
+      <option value="">Max</option>
+      <option value="1080">1080p</option>
+      <option value="720">720p</option>
+    </select>
+  </div>
+  <button id="playBtn" class="play" type="button">Play Current Tab in 5.1</button>
+  <div id="status" class="status"></div>
+  <script src="popup.js"></script>
+</body>
+</html>
