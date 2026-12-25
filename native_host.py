@@ -37,7 +37,15 @@ def main() -> int:
 
     url = msg.get("url", "")
     upmix = bool(msg.get("upmix", False))
-    res = Api().play_51(url, upmix_stereo=upmix, detached=True)
+    repeat = bool(msg.get("repeat", False))
+    play_playlist = msg.get("play_playlist")
+    res = Api().play_51(
+        url,
+        upmix_stereo=upmix,
+        repeat=repeat,
+        play_playlist=play_playlist,
+        detached=True,
+    )
     send_message(res)
     return 0
 

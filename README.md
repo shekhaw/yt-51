@@ -26,13 +26,17 @@ I built **YouTube 5.1** so I can browse YouTube normally and, with one click, pa
 
 ## How It Works
 
-1. Click **Play in 5.1** (in the Chrome/Edge action bar under the video, or in the desktop app's bottom-right overlay).
+1. Click **Play in 5.1** (under the video in Chrome/Edge, on YouTube Music, or in the desktop app), or hover any **mini thumbnail** and click its **`5.1`** pill.
 2. The browser video pauses automatically.
 3. `mpv` launches borderless (`--no-border`) with `--ao=wasapi --audio-channels=5.1` and requests the highest available surround audio track via `yt-dlp`:
    ```text
    bestvideo+bestaudio[audio_channels>=6] / ec-3 / ac-3 / best
    ```
-4. If a video only has stereo audio, check **Upmix** / **Upmix stereo** to route it across all 6 channels using FFmpeg's `pan=5.1` filter (`FL`, `FR`, `FC`, `LFE`, `BL`, `BR`).
+4. **Controls**:
+   - **Upmix**: Routes stereo audio across all 6 channels using FFmpeg's `pan=5.1` filter (`FL`, `FR`, `FC`, `LFE`, `BL`, `BR`).
+   - **Repeat**: Loops the current video or entire playlist (`--loop-playlist=inf`).
+   - **Playlist**: Appears when viewing a playlist or `list=` URL to queue all tracks in `mpv`.
+   - **Link**: Paste any shared YouTube or YouTube Music video/playlist URL and press `Enter` to play it directly in 5.1.
 
 ---
 

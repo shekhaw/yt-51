@@ -1,7 +1,8 @@
 .yt51-ext-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
   margin-left: 8px;
   vertical-align: middle;
   font-family: "Roboto", "Segoe UI", Arial, sans-serif;
@@ -38,7 +39,26 @@
   flex-shrink: 0;
 }
 
-.yt51-ext-upmix {
+.yt51-ext-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 18px;
+  background: var(--yt-spec-badge-chip-background, rgba(128, 128, 128, 0.18));
+  color: var(--yt-spec-text-primary, inherit);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.yt51-ext-chip-btn:hover {
+  background: rgba(128, 128, 128, 0.3);
+}
+
+.yt51-ext-toggle {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -54,13 +74,59 @@
   white-space: nowrap;
 }
 
-.yt51-ext-upmix input {
+.yt51-ext-toggle input {
   margin: 0;
   cursor: pointer;
+}
+
+.yt51-ext-link-input {
+  height: 32px;
+  width: 210px;
+  padding: 0 10px;
+  border-radius: 16px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  background: var(--yt-spec-base-background, rgba(20, 20, 24, 0.9));
+  color: var(--yt-spec-text-primary, #ffffff);
+  font-size: 12px;
+  outline: none;
 }
 
 .yt51-ext-status {
   font-size: 12px;
   color: var(--yt-spec-text-secondary, #888888);
   white-space: nowrap;
+}
+
+/* Mini thumbnail 5.1 quick-play pill */
+.yt51-thumb-btn {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 200;
+  padding: 4px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(18, 18, 22, 0.78);
+  backdrop-filter: blur(8px);
+  color: #ffffff;
+  font-family: "Roboto", "Segoe UI", Arial, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+  pointer-events: auto;
+}
+
+ytd-thumbnail:hover .yt51-thumb-btn,
+yt-thumbnail-view-model:hover .yt51-thumb-btn,
+ytmusic-two-row-item-renderer:hover .yt51-thumb-btn,
+.yt51-thumb-btn:focus-visible {
+  opacity: 1;
+}
+
+.yt51-thumb-btn:hover {
+  background: #ff2d55;
+  border-color: #ff2d55;
+  transform: scale(1.05);
 }

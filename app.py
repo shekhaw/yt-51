@@ -54,6 +54,41 @@ OVERLAY_JS = r"""
   if (window.__yt51Installed) return;
   window.__yt51Installed = true;
 
+  const style = document.createElement('style');
+  style.textContent = `
+    .yt51-thumb-btn {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      z-index: 200;
+      padding: 4px 9px;
+      border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 999px;
+      background: rgba(18, 18, 22, 0.78);
+      backdrop-filter: blur(8px);
+      color: #fff;
+      font-family: Segoe UI, system-ui, sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+      pointer-events: auto;
+    }
+    ytd-thumbnail:hover .yt51-thumb-btn,
+    yt-thumbnail-view-model:hover .yt51-thumb-btn,
+    ytmusic-two-row-item-renderer:hover .yt51-thumb-btn,
+    .yt51-thumb-btn:focus-visible {
+      opacity: 1;
+    }
+    .yt51-thumb-btn:hover {
+      background: #ff2d55;
+      border-color: #ff2d55;
+      transform: scale(1.05);
+    }
+  `;
+  (document.head || document.documentElement).appendChild(style);
+
   const bar = document.createElement('div');
   bar.id = 'yt51-bar';
   Object.assign(bar.style, {
@@ -66,55 +101,75 @@ OVERLAY_JS = r"""
     gap: '8px',
     padding: '8px 12px',
     borderRadius: '999px',
-    background: 'rgba(18, 18, 22, 0.92)',
+    background: 'rgba(18, 18, 22, 0.88)',
     color: '#fff',
     fontFamily: 'Segoe UI, system-ui, sans-serif',
     fontSize: '13px',
     boxShadow: '0 8px 24px rgba(0,0,0,0.45)',
     border: '1px solid rgba(255,255,255,0.14)',
-    backdropFilter: 'blur(8px)',
+    backdropFilter: 'blur(10px)',
   });
 
-  const playBtn = document.createElement('button');
-  playBtn.textContent = 'Play in 5.1';
-  Object.assign(playBtn.style, {
-    background: '#ff2d55',
-    color: '#fff',
-    border: 'none',
+  function mkBtn(text, bg) {
+    const b = document.createElement('button');
+    b.textContent = text;
+    Object.assign(b.style, {
+      background: bg,
+      color: '#fff',
+      border: 'none',
+      borderRadius: '999px',
+      padding: '6px 12px',
+      fontWeight: '600',
+      cursor: 'pointer',
+      fontSize: '12px',
+    });
+    return b;
+  }
+
+  function mkChk(labelText) {
+    const lbl = document.createElement('label');
+    Object.assign(lbl.style, {
+      display: 'flex',
+      alignItems: 'center',
+      gap: '4px',
+      cursor: 'pointer',
+      userSelect: 'none',
+      color: '#d4d4d8',
+      fontSize: '12px',
+    });
+    const chk = document.createElement('input');
+    chk.type = 'checkbox';
+    chk.checked = false;
+    lbl.append(chk, document.createTextNode(labelText));
+    return { lbl, chk };
+  }
+
+  const playBtn = mkBtn('Play in 5.1', '#ff2d55');
+  const plBtn = mkBtn('Playlist', 'rgba(255,255,255,0.14)');
+  const linkBtn = mkBtn('Link', 'rgba(255,255,255,0.14)');
+  const { lbl: upmixLabel, chk: upmixChk } = mkChk('Upmix');
+  const { lbl: repeatLabel, chk: repeatChk } = mkChk('Repeat');
+
+  const linkInput = document.createElement('input');
+  linkInput.type = 'text';
+  linkInput.placeholder = 'Paste playlist or video URL + Enter';
+  Object.assign(linkInput.style, {
+    display: 'none',
+    width: '220px',
+    padding: '5px 10px',
     borderRadius: '999px',
-    padding: '6px 14px',
-    fontWeight: '600',
-    cursor: 'pointer',
-    fontSize: '13px',
+    border: '1px solid rgba(255,255,255,0.2)',
+    background: 'rgba(255,255,255,0.08)',
+    color: '#fff',
+    fontSize: '12px',
+    outline: 'none',
   });
-
-  const upmixLabel = document.createElement('label');
-  Object.assign(upmixLabel.style, {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '5px',
-    cursor: 'pointer',
-    userSelect: 'none',
-    color: '#d4d4d8',
-  });
-  const upmixChk = document.createElement('input');
-  upmixChk.type = 'checkbox';
-  upmixChk.checked = false;
-  upmixLabel.append(upmixChk, document.createTextNode('Upmix stereo'));
 
   const statusSpan = document.createElement('span');
   statusSpan.style.color = '#a1a1aa';
   statusSpan.style.fontSize = '12px';
 
-  bar.append(playBtn, upmixLabel, statusSpan);
-
-  function mountBar() {
-    if (!document.getElementById('yt51-bar') && document.body) {
-      document.body.appendChild(bar);
-    }
-  }
-  mountBar();
-  setInterval(mountBar, 1500);
+  bar.append(playBtn, plBtn, upmixLabel, repeatLabel, linkBtn, linkInput, statusSpan);
 
   function pauseWebVideo() {
     document.querySelectorAll('video').forEach(v => {
@@ -122,22 +177,90 @@ OVERLAY_JS = r"""
     });
   }
 
-  playBtn.addEventListener('click', async () => {
-    const url = window.location.href;
-    if (!url.includes('/watch') && !url.includes('/shorts/')) {
-      statusSpan.textContent = 'Open a video first';
-      setTimeout(() => { statusSpan.textContent = ''; }, 2500);
-      return;
-    }
+  async function launch51(url, playPlaylist = null) {
     pauseWebVideo();
     statusSpan.textContent = 'Launching 5.1...';
     try {
-      const res = await window.pywebview.api.play_51(url, upmixChk.checked);
+      const res = await window.pywebview.api.play_51(url, upmixChk.checked, repeatChk.checked, playPlaylist);
       statusSpan.textContent = res.ok ? 'Playing in mpv (5.1)' : res.error;
     } catch (err) {
       statusSpan.textContent = 'Launch failed';
     }
     setTimeout(() => { statusSpan.textContent = ''; }, 4000);
+  }
+
+  function updateButtons() {
+    const href = window.location.href;
+    const hasList = href.includes('list=') || href.includes('/playlist');
+    plBtn.style.display = hasList ? 'inline-block' : 'none';
+  }
+
+  function injectThumbnails() {
+    const thumbs = document.querySelectorAll('ytd-thumbnail, yt-thumbnail-view-model, ytmusic-two-row-item-renderer');
+    thumbs.forEach(thumb => {
+      if (thumb.querySelector('.yt51-thumb-btn')) return;
+      const anchor = thumb.querySelector('a[href*="/watch"], a[href*="/shorts/"], a[href*="/playlist"]')
+        || thumb.closest('ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ytd-playlist-video-renderer, yt-lockup-view-model')
+          ?.querySelector('a[href*="/watch"], a[href*="/shorts/"], a[href*="/playlist"]');
+      if (!anchor) return;
+      if (getComputedStyle(thumb).position === 'static') {
+        thumb.style.position = 'relative';
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'yt51-thumb-btn';
+      btn.textContent = '5.1';
+      btn.title = 'Play in 5.1 (mpv)';
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const url = new URL(anchor.getAttribute('href'), window.location.origin).href;
+        const isPl = url.includes('/playlist');
+        launch51(url, isPl);
+      });
+      thumb.appendChild(btn);
+    });
+  }
+
+  function mountBar() {
+    if (!document.getElementById('yt51-bar') && document.body) {
+      document.body.appendChild(bar);
+    }
+    updateButtons();
+    injectThumbnails();
+  }
+  mountBar();
+  setInterval(mountBar, 1200);
+
+  playBtn.addEventListener('click', () => {
+    const url = window.location.href;
+    if (!url.includes('/watch') && !url.includes('/shorts/') && !url.includes('/playlist')) {
+      statusSpan.textContent = 'Open a video or playlist first';
+      setTimeout(() => { statusSpan.textContent = ''; }, 2500);
+      return;
+    }
+    launch51(url, url.includes('/playlist'));
+  });
+
+  plBtn.addEventListener('click', () => {
+    launch51(window.location.href, true);
+  });
+
+  linkBtn.addEventListener('click', () => {
+    const open = linkInput.style.display === 'none';
+    linkInput.style.display = open ? 'inline-block' : 'none';
+    if (open) linkInput.focus();
+  });
+
+  linkInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && linkInput.value.trim()) {
+      const val = linkInput.value.trim();
+      linkInput.value = '';
+      linkInput.style.display = 'none';
+      launch51(val, val.includes('list=') || val.includes('/playlist'));
+    } else if (e.key === 'Escape') {
+      linkInput.style.display = 'none';
+    }
   });
 })();
 """
@@ -194,14 +317,20 @@ def _build_subprocess_env(ytdlp_path: str) -> dict[str, str]:
 
 
 def is_valid_youtube_video_url(url: str) -> bool:
-    """Validate that url is an http(s) YouTube watch or shorts URL."""
+    """Validate that url is an http(s) YouTube or YouTube Music video/playlist URL."""
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme not in ("http", "https"):
         return False
     host = (parsed.hostname or "").lower()
     if not (host == "youtube.com" or host.endswith(".youtube.com") or host == "youtu.be"):
         return False
-    return "/watch" in parsed.path or "/shorts/" in parsed.path or host == "youtu.be"
+    return (
+        "/watch" in parsed.path
+        or "/shorts/" in parsed.path
+        or "/playlist" in parsed.path
+        or "list=" in parsed.query
+        or host == "youtu.be"
+    )
 
 
 class Api:
@@ -211,16 +340,30 @@ class Api:
         self._lock = threading.Lock()
         self._proc: subprocess.Popen | None = None
 
-    def play_51(self, url: str, upmix_stereo: bool = False, detached: bool = False) -> dict:
+    def play_51(
+        self,
+        url: str,
+        upmix_stereo: bool = False,
+        repeat: bool = False,
+        play_playlist: bool | None = None,
+        detached: bool = False,
+    ) -> dict:
         """Stop any previous mpv instance and play the given YouTube URL in 5.1."""
         if not is_valid_youtube_video_url(url):
-            return {"ok": False, "error": "Not a YouTube video URL"}
+            return {"ok": False, "error": "Not a YouTube video or playlist URL"}
 
         mpv_path, ytdlp_path = find_binaries()
         if not mpv_path:
             return {"ok": False, "error": "mpv not found (run setup.bat)"}
         if not ytdlp_path:
             return {"ok": False, "error": "yt-dlp not found (run setup.bat)"}
+
+        parsed = urllib.parse.urlparse(url)
+        use_playlist = (
+            play_playlist
+            if play_playlist is not None
+            else ("/playlist" in parsed.path or ("list=" in parsed.query and "/watch" not in parsed.path))
+        )
 
         cmd = [
             mpv_path,
@@ -232,6 +375,10 @@ class Api:
             "--no-border",
             "--keep-open=no",
         ]
+        if use_playlist:
+            cmd.append("--ytdl-raw-options=yes-playlist=")
+        if repeat:
+            cmd.append("--loop-playlist=inf")
         if upmix_stereo:
             cmd.append(f"--af={UPMIX_FILTER}")
         cmd.append(url)

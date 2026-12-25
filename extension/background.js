@@ -7,7 +7,12 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
   chrome.runtime.sendNativeMessage(
     NATIVE_HOST,
-    { url: message.url, upmix: Boolean(message.upmix) },
+    {
+      url: message.url,
+      upmix: Boolean(message.upmix),
+      repeat: Boolean(message.repeat),
+      play_playlist: message.play_playlist ?? null,
+    },
     (response) => {
       if (chrome.runtime.lastError) {
         sendResponse({

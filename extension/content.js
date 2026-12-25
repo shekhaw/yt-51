@@ -1,11 +1,18 @@
 (() => {
   const CONTAINER_ID = 'yt51-ext-wrap';
 
-  function isWatchPage() {
-    return (
-      window.location.pathname.startsWith('/watch') ||
-      window.location.pathname.startsWith('/shorts/')
-    );
+  const state = {
+    upmix: false,
+    repeat: false,
+  };
+
+  function isPlayablePage() {
+    const p = window.location.pathname;
+    return p.startsWith('/watch') || p.startsWith('/shorts/') || p.startsWith('/playlist');
+  }
+
+  function hasPlaylistInPage() {
+    return window.location.href.includes('list=') || window.location.pathname.startsWith('/playlist');
   }
 
   function pauseBrowserVideo() {
@@ -14,6 +21,28 @@
         v.pause();
       } catch (_) {}
     });
+  }
+
+  function sendPlay(url, playPlaylist = null, onResult = null) {
+    pauseBrowserVideo();
+    chrome.runtime.sendMessage(
+      {
+        action: 'play_51',
+        url,
+        upmix: state.upmix,
+        repeat: state.repeat,
+        play_playlist: playPlaylist,
+      },
+      (res) => {
+        if (onResult) {
+          if (chrome.runtime.lastError) {
+            onResult({ ok: false, error: 'Run install_extension.bat' });
+          } else {
+            onResult(res || { ok: false, error: 'Launch failed' });
+          }
+        }
+      }
+    );
   }
 
   function createControls() {
@@ -30,17 +59,47 @@
       '</svg>' +
       '<span>Play in 5.1</span>';
 
+    const plBtn = document.createElement('button');
+    plBtn.type = 'button';
+    plBtn.className = 'yt51-ext-chip-btn';
+    plBtn.textContent = 'Playlist';
+    plBtn.title = 'Play entire playlist in 5.1';
+    plBtn.style.display = hasPlaylistInPage() ? 'inline-flex' : 'none';
+
     const upmixLabel = document.createElement('label');
-    upmixLabel.className = 'yt51-ext-upmix';
+    upmixLabel.className = 'yt51-ext-toggle';
     upmixLabel.title = 'Upmix stereo videos to 5.1 channels';
     const upmixChk = document.createElement('input');
     upmixChk.type = 'checkbox';
+    upmixChk.checked = state.upmix;
+    upmixChk.addEventListener('change', () => { state.upmix = upmixChk.checked; });
     upmixLabel.append(upmixChk, document.createTextNode('Upmix'));
+
+    const repeatLabel = document.createElement('label');
+    repeatLabel.className = 'yt51-ext-toggle';
+    repeatLabel.title = 'Loop video or playlist in mpv';
+    const repeatChk = document.createElement('input');
+    repeatChk.type = 'checkbox';
+    repeatChk.checked = state.repeat;
+    repeatChk.addEventListener('change', () => { state.repeat = repeatChk.checked; });
+    repeatLabel.append(repeatChk, document.createTextNode('Repeat'));
+
+    const linkBtn = document.createElement('button');
+    linkBtn.type = 'button';
+    linkBtn.className = 'yt51-ext-chip-btn';
+    linkBtn.textContent = 'Link';
+    linkBtn.title = 'Paste a YouTube or YouTube Music playlist/video link';
+
+    const linkInput = document.createElement('input');
+    linkInput.type = 'text';
+    linkInput.className = 'yt51-ext-link-input';
+    linkInput.placeholder = 'Paste playlist or video URL + Enter';
+    linkInput.style.display = 'none';
 
     const status = document.createElement('span');
     status.className = 'yt51-ext-status';
 
-    wrap.append(btn, upmixLabel, status);
+    wrap.append(btn, plBtn, upmixLabel, repeatLabel, linkBtn, linkInput, status);
 
     let clearTimer = null;
     function setStatus(text) {
@@ -53,23 +112,40 @@
       }
     }
 
+    function triggerPlay(url, playPlaylist = null) {
+      setStatus('Launching 5.1...');
+      sendPlay(url, playPlaylist, (res) => {
+        setStatus(res.ok ? 'Playing in mpv (5.1)' : res.error || 'Launch failed');
+      });
+    }
+
     btn.addEventListener('click', () => {
-      if (!isWatchPage()) {
-        setStatus('Open a video first');
+      if (!isPlayablePage()) {
+        setStatus('Open a video or playlist first');
         return;
       }
-      pauseBrowserVideo();
-      setStatus('Launching 5.1...');
-      chrome.runtime.sendMessage(
-        { action: 'play_51', url: window.location.href, upmix: upmixChk.checked },
-        (res) => {
-          if (chrome.runtime.lastError) {
-            setStatus('Run install_extension.bat');
-            return;
-          }
-          setStatus(res && res.ok ? 'Playing in mpv (5.1)' : (res && res.error) || 'Launch failed');
-        }
-      );
+      triggerPlay(window.location.href, window.location.pathname.startsWith('/playlist'));
+    });
+
+    plBtn.addEventListener('click', () => {
+      triggerPlay(window.location.href, true);
+    });
+
+    linkBtn.addEventListener('click', () => {
+      const open = linkInput.style.display === 'none';
+      linkInput.style.display = open ? 'inline-block' : 'none';
+      if (open) linkInput.focus();
+    });
+
+    linkInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && linkInput.value.trim()) {
+        const val = linkInput.value.trim();
+        linkInput.value = '';
+        linkInput.style.display = 'none';
+        triggerPlay(val, val.includes('list=') || val.includes('/playlist'));
+      } else if (e.key === 'Escape') {
+        linkInput.style.display = 'none';
+      }
     });
 
     return wrap;
@@ -80,6 +156,8 @@
       'ytd-watch-metadata #actions #top-level-buttons-computed',
       'ytd-watch-metadata #actions-inner',
       '#above-the-fold #actions',
+      'ytd-playlist-header-renderer .metadata-buttons-wrapper',
+      'ytmusic-player-bar #right-controls',
       'ytd-watch-flexy #below',
     ];
     for (const sel of selectors) {
@@ -89,19 +167,60 @@
     return null;
   }
 
+  function injectThumbnailButtons() {
+    const thumbs = document.querySelectorAll(
+      'ytd-thumbnail, yt-thumbnail-view-model, ytmusic-two-row-item-renderer'
+    );
+    thumbs.forEach((thumb) => {
+      if (thumb.querySelector('.yt51-thumb-btn')) return;
+      const anchor =
+        thumb.querySelector('a[href*="/watch"], a[href*="/shorts/"], a[href*="/playlist"]') ||
+        thumb
+          .closest(
+            'ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ytd-playlist-video-renderer, yt-lockup-view-model'
+          )
+          ?.querySelector('a[href*="/watch"], a[href*="/shorts/"], a[href*="/playlist"]');
+      if (!anchor) return;
+
+      if (getComputedStyle(thumb).position === 'static') {
+        thumb.style.position = 'relative';
+      }
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'yt51-thumb-btn';
+      btn.textContent = '5.1';
+      btn.title = 'Play in 5.1 (mpv)';
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const url = new URL(anchor.getAttribute('href'), window.location.origin).href;
+        const isPl = url.includes('/playlist');
+        sendPlay(url, isPl);
+      });
+      thumb.appendChild(btn);
+    });
+  }
+
   function mount() {
+    injectThumbnailButtons();
+
     const existing = document.getElementById(CONTAINER_ID);
-    if (!isWatchPage()) {
+    const onMusic = window.location.hostname === 'music.youtube.com';
+    if (!isPlayablePage() && !onMusic) {
       if (existing) existing.remove();
       return;
     }
-    if (existing) return;
+    if (existing) {
+      const plBtn = existing.querySelector('.yt51-ext-chip-btn');
+      if (plBtn) plBtn.style.display = hasPlaylistInPage() ? 'inline-flex' : 'none';
+      return;
+    }
 
     const target = findMountTarget();
     if (!target) return;
 
-    const controls = createControls();
-    target.appendChild(controls);
+    target.appendChild(createControls());
   }
 
   mount();
