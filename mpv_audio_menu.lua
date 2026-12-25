@@ -7,7 +7,89 @@ local UPMIX_FILTER = "lavfi=[pan=5.1|FL=FL|FR=FR|FC=0.5*FL+0.5*FR|LFE=0.5*FL+0.5
 
 local btn_visible = false
 local hide_timer = nil
+local is_loading = false
+local load_step = 0
+local load_timer = nil
 local ov = mp.create_osd_overlay("ass-events")
+local load_ov = mp.create_osd_overlay("ass-events")
+
+local function draw_loading()
+    if not is_loading then
+        load_ov:remove()
+        return
+    end
+    local w, h = mp.get_osd_size()
+    if not w or w <= 0 then return end
+    local bw, bh = 300, 62
+    local bx = (w - bw) / 2
+    local by = (h - bh) / 2
+    local bar_w = 240
+    local bar_x = (w - bar_w) / 2
+    local bar_y = by + 40
+    local fill_w = 72
+    local t = (load_step % 24) / 24
+    local fill_x = bar_x + (bar_w - fill_w) * t
+
+    local ass = assdraw.ass_new()
+    ass:new_event()
+    ass:pos(0, 0)
+    ass:append("{\\an7\\bord1\\shad0\\1c&H181412&\\1a&H33&\\3c&HFFFFFF&\\3a&HAA&}")
+    ass:draw_start()
+    ass:round_rect_cw(bx, by, bx + bw, by + bh, 14)
+    ass:draw_stop()
+
+    ass:new_event()
+    ass:pos(w / 2, by + 21)
+    ass:append("{\\an5\\fnSegoe UI\\fs17\\b1\\1c&HFFFFFF&\\bord0\\shad0}Loading 5.1 stream...")
+
+    -- Track background
+    ass:new_event()
+    ass:pos(0, 0)
+    ass:append("{\\an7\\bord0\\shad0\\1c&HFFFFFF&\\1a&HCC&}")
+    ass:draw_start()
+    ass:round_rect_cw(bar_x, bar_y, bar_x + bar_w, bar_y + 6, 3)
+    ass:draw_stop()
+
+    -- Animated accent bar
+    ass:new_event()
+    ass:pos(0, 0)
+    ass:append("{\\an7\\bord0\\shad0\\1c&H552DFF&\\1a&H00&}")
+    ass:draw_start()
+    ass:round_rect_cw(fill_x, bar_y, fill_x + fill_w, bar_y + 6, 3)
+    ass:draw_stop()
+
+    load_ov.res_x = w
+    load_ov.res_y = h
+    load_ov.data = ass.text
+    load_ov:update()
+end
+
+local function start_loading()
+    is_loading = true
+    load_step = 0
+    draw_loading()
+    if load_timer then load_timer:kill() end
+    load_timer = mp.add_periodic_timer(0.06, function()
+        load_step = load_step + 1
+        draw_loading()
+    end)
+end
+
+local function stop_loading()
+    is_loading = false
+    if load_timer then
+        load_timer:kill()
+        load_timer = nil
+    end
+    draw_loading()
+end
+
+mp.register_event("start-file", start_loading)
+mp.register_event("file-loaded", stop_loading)
+mp.register_event("playback-restart", stop_loading)
+mp.observe_property("paused-for-cache", "bool", function(_, val)
+    if val then start_loading() else stop_loading() end
+end)
 
 local function current_mode_label()
     local af = mp.get_property("af", "")

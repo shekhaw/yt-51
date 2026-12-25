@@ -22,11 +22,13 @@
     const seen = new Set(currentId ? [currentId] : []);
     const queue = [];
     const anchors = document.querySelectorAll(
+      'ytd-playlist-panel-video-renderer a[href*="/watch"], ' +
       'ytd-watch-next-secondary-results-renderer a[href*="/watch"], ' +
       'ytd-compact-video-renderer a[href*="/watch"], ' +
       'yt-lockup-view-model a[href*="/watch"], ' +
       'ytd-rich-item-renderer a[href*="/watch"], ' +
-      'ytd-video-renderer a[href*="/watch"]'
+      'ytd-video-renderer a[href*="/watch"], ' +
+      'ytmusic-player-queue-item a[href*="/watch"]'
     );
     for (const a of anchors) {
       const href = a.getAttribute('href');

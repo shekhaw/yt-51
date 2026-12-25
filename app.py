@@ -167,7 +167,7 @@ def _base_mpv_cmd(
         f"--ytdl-raw-options={raw_opts}",
         f"--script-opts=ytdl_hook-ytdl_path={ytdlp_path},{OSC_SCRIPT_OPTS}",
         f"--input-ipc-server={PIPE_PATH}",
-        "--force-window=yes",
+        "--force-window=immediate",
         "--no-border",
         "--keep-open=no",
     ]
