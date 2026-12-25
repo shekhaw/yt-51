@@ -17,10 +17,7 @@ I built **YouTube 5.1** so I can browse YouTube normally and, with one click, pa
 
 ## Screenshots
 
-### Desktop App (`app.py`)
-![YouTube 5.1 Desktop App](docs/screenshots/desktop-app.png)
-
-### Borderless `mpv` Player with Minimal Translucent Controls
+### Borderless `mpv` 5.1 Player with Floating Translucent Controls
 ![mpv 5.1 Player](docs/screenshots/mpv-player.png)
 
 ---
