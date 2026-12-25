@@ -1,7 +1,7 @@
-"""YouTube 5.1 Surround Browser & Player.
+"""YouTube 5.1 Surround Player.
 
-Embeds youtube.com in a native Windows WebView2 window (via pywebview) and
-hands video playback off to mpv + yt-dlp configured for 5.1 surround output.
+Launches mpv + yt-dlp configured for 5.1 surround output over Windows WASAPI,
+and supports instant track switching & Up Next queueing via named-pipe IPC.
 """
 
 from __future__ import annotations
@@ -14,10 +14,7 @@ import subprocess
 import sys
 import threading
 import urllib.parse
-import webview
 
-
-YOUTUBE_HOME = "https://www.youtube.com"
 
 # Preferred format order: true 6-channel / Dolby / Opus 5.1 first, then best available.
 YTDL_FORMAT = (
@@ -50,221 +47,7 @@ UPMIX_FILTER = (
     "BL=0.7*FL|BR=0.7*FR]"
 )
 
-OVERLAY_JS = r"""
-(() => {
-  if (window.__yt51Installed) return;
-  window.__yt51Installed = true;
-
-  const style = document.createElement('style');
-  style.textContent = `
-    .yt51-thumb-btn {
-      position: absolute;
-      top: 8px;
-      left: 8px;
-      z-index: 200;
-      padding: 4px 9px;
-      border: 1px solid rgba(255,255,255,0.22);
-      border-radius: 999px;
-      background: rgba(18, 18, 22, 0.78);
-      backdrop-filter: blur(8px);
-      color: #fff;
-      font-family: Segoe UI, system-ui, sans-serif;
-      font-size: 11px;
-      font-weight: 700;
-      cursor: pointer;
-      opacity: 0;
-      transition: opacity 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
-      pointer-events: auto;
-    }
-    ytd-thumbnail:hover .yt51-thumb-btn,
-    yt-thumbnail-view-model:hover .yt51-thumb-btn,
-    ytmusic-two-row-item-renderer:hover .yt51-thumb-btn,
-    .yt51-thumb-btn:focus-visible {
-      opacity: 1;
-    }
-    .yt51-thumb-btn:hover {
-      background: #ff2d55;
-      border-color: #ff2d55;
-      transform: scale(1.05);
-    }
-  `;
-  (document.head || document.documentElement).appendChild(style);
-
-  const bar = document.createElement('div');
-  bar.id = 'yt51-bar';
-  Object.assign(bar.style, {
-    position: 'fixed',
-    bottom: '18px',
-    right: '18px',
-    zIndex: '2147483647',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-    padding: '8px 12px',
-    borderRadius: '999px',
-    background: 'rgba(18, 18, 22, 0.88)',
-    color: '#fff',
-    fontFamily: 'Segoe UI, system-ui, sans-serif',
-    fontSize: '13px',
-    boxShadow: '0 8px 24px rgba(0,0,0,0.45)',
-    border: '1px solid rgba(255,255,255,0.14)',
-    backdropFilter: 'blur(10px)',
-  });
-
-  function mkBtn(text, bg) {
-    const b = document.createElement('button');
-    b.textContent = text;
-    Object.assign(b.style, {
-      background: bg,
-      color: '#fff',
-      border: 'none',
-      borderRadius: '999px',
-      padding: '6px 12px',
-      fontWeight: '600',
-      cursor: 'pointer',
-      fontSize: '12px',
-    });
-    return b;
-  }
-
-  function mkChk(labelText) {
-    const lbl = document.createElement('label');
-    Object.assign(lbl.style, {
-      display: 'flex',
-      alignItems: 'center',
-      gap: '4px',
-      cursor: 'pointer',
-      userSelect: 'none',
-      color: '#d4d4d8',
-      fontSize: '12px',
-    });
-    const chk = document.createElement('input');
-    chk.type = 'checkbox';
-    chk.checked = false;
-    lbl.append(chk, document.createTextNode(labelText));
-    return { lbl, chk };
-  }
-
-  const playBtn = mkBtn('Play in 5.1', '#ff2d55');
-  const plBtn = mkBtn('Playlist', 'rgba(255,255,255,0.14)');
-  const linkBtn = mkBtn('Link', 'rgba(255,255,255,0.14)');
-  const { lbl: upmixLabel, chk: upmixChk } = mkChk('Upmix');
-  const { lbl: repeatLabel, chk: repeatChk } = mkChk('Repeat');
-
-  const linkInput = document.createElement('input');
-  linkInput.type = 'text';
-  linkInput.placeholder = 'Paste playlist or video URL + Enter';
-  Object.assign(linkInput.style, {
-    display: 'none',
-    width: '220px',
-    padding: '5px 10px',
-    borderRadius: '999px',
-    border: '1px solid rgba(255,255,255,0.2)',
-    background: 'rgba(255,255,255,0.08)',
-    color: '#fff',
-    fontSize: '12px',
-    outline: 'none',
-  });
-
-  const statusSpan = document.createElement('span');
-  statusSpan.style.color = '#a1a1aa';
-  statusSpan.style.fontSize = '12px';
-
-  bar.append(playBtn, plBtn, upmixLabel, repeatLabel, linkBtn, linkInput, statusSpan);
-
-  function pauseWebVideo() {
-    document.querySelectorAll('video').forEach(v => {
-      try { v.pause(); } catch (_) {}
-    });
-  }
-
-  async function launch51(url, playPlaylist = null) {
-    pauseWebVideo();
-    statusSpan.textContent = 'Launching 5.1...';
-    try {
-      const res = await window.pywebview.api.play_51(url, upmixChk.checked, repeatChk.checked, playPlaylist);
-      statusSpan.textContent = res.ok ? 'Playing in mpv (5.1)' : res.error;
-    } catch (err) {
-      statusSpan.textContent = 'Launch failed';
-    }
-    setTimeout(() => { statusSpan.textContent = ''; }, 4000);
-  }
-
-  function updateButtons() {
-    const href = window.location.href;
-    const hasList = href.includes('list=') || href.includes('/playlist');
-    plBtn.style.display = hasList ? 'inline-block' : 'none';
-  }
-
-  function injectThumbnails() {
-    const thumbs = document.querySelectorAll('ytd-thumbnail, yt-thumbnail-view-model, ytmusic-two-row-item-renderer');
-    thumbs.forEach(thumb => {
-      if (thumb.querySelector('.yt51-thumb-btn')) return;
-      const anchor = thumb.querySelector('a[href*="/watch"], a[href*="/shorts/"], a[href*="/playlist"]')
-        || thumb.closest('ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ytd-playlist-video-renderer, yt-lockup-view-model')
-          ?.querySelector('a[href*="/watch"], a[href*="/shorts/"], a[href*="/playlist"]');
-      if (!anchor) return;
-      if (getComputedStyle(thumb).position === 'static') {
-        thumb.style.position = 'relative';
-      }
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'yt51-thumb-btn';
-      btn.textContent = '5.1';
-      btn.title = 'Play in 5.1 (mpv)';
-      btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const url = new URL(anchor.getAttribute('href'), window.location.origin).href;
-        const isPl = url.includes('/playlist');
-        launch51(url, isPl);
-      });
-      thumb.appendChild(btn);
-    });
-  }
-
-  function mountBar() {
-    if (!document.getElementById('yt51-bar') && document.body) {
-      document.body.appendChild(bar);
-    }
-    updateButtons();
-    injectThumbnails();
-  }
-  mountBar();
-  setInterval(mountBar, 1200);
-
-  playBtn.addEventListener('click', () => {
-    const url = window.location.href;
-    if (!url.includes('/watch') && !url.includes('/shorts/') && !url.includes('/playlist')) {
-      statusSpan.textContent = 'Open a video or playlist first';
-      setTimeout(() => { statusSpan.textContent = ''; }, 2500);
-      return;
-    }
-    launch51(url, url.includes('/playlist'));
-  });
-
-  plBtn.addEventListener('click', () => {
-    launch51(window.location.href, true);
-  });
-
-  linkBtn.addEventListener('click', () => {
-    const open = linkInput.style.display === 'none';
-    linkInput.style.display = open ? 'inline-block' : 'none';
-    if (open) linkInput.focus();
-  });
-
-  linkInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && linkInput.value.trim()) {
-      const val = linkInput.value.trim();
-      linkInput.value = '';
-      linkInput.style.display = 'none';
-      launch51(val, val.includes('list=') || val.includes('/playlist'));
-    } else if (e.key === 'Escape') {
-      linkInput.style.display = 'none';
-    }
-  });
-})();
-"""
+PIPE_PATH = r"\\.\pipe\yt51_mpv"
 
 
 def _find_first_existing(candidates: list[str]) -> str | None:
@@ -334,17 +117,24 @@ def is_valid_youtube_video_url(url: str) -> bool:
     )
 
 
-PIPE_PATH = r"\\.\pipe\yt51_mpv"
-
-
-def _send_to_running_mpv(url: str, upmix_stereo: bool, repeat: bool, raw_opts: str) -> bool:
-    """If an mpv instance is already listening on PIPE_PATH, load the new URL in-place."""
-    commands = [
+def _send_to_running_mpv(
+    url: str,
+    upmix_stereo: bool,
+    repeat: bool,
+    raw_opts: str,
+    queue: list[str] | None = None,
+) -> bool:
+    """If an mpv instance is already listening on PIPE_PATH, load the new URL and queue in-place."""
+    commands: list[dict] = [
         {"command": ["set_property", "af", UPMIX_FILTER if upmix_stereo else ""]},
         {"command": ["set_property", "loop-playlist", "inf" if repeat else "no"]},
         {"command": ["set_property", "ytdl-raw-options", raw_opts]},
         {"command": ["loadfile", url, "replace"]},
     ]
+    for next_url in queue or []:
+        if is_valid_youtube_video_url(next_url):
+            commands.append({"command": ["loadfile", next_url, "append"]})
+
     try:
         with open(PIPE_PATH, "r+b", buffering=0) as pipe:
             for cmd in commands:
@@ -355,8 +145,35 @@ def _send_to_running_mpv(url: str, upmix_stereo: bool, repeat: bool, raw_opts: s
         return False
 
 
+def _base_mpv_cmd(
+    mpv_path: str,
+    ytdlp_path: str,
+    raw_opts: str = "no-write-subs=",
+    upmix_stereo: bool = False,
+    repeat: bool = False,
+) -> list[str]:
+    """Build the common mpv command-line arguments for 5.1 WASAPI playback."""
+    cmd = [
+        mpv_path,
+        "--ao=wasapi",
+        "--audio-channels=5.1",
+        f"--ytdl-format={YTDL_FORMAT}",
+        f"--ytdl-raw-options={raw_opts}",
+        f"--script-opts=ytdl_hook-ytdl_path={ytdlp_path},{OSC_SCRIPT_OPTS}",
+        f"--input-ipc-server={PIPE_PATH}",
+        "--force-window=yes",
+        "--no-border",
+        "--keep-open=no",
+    ]
+    if repeat:
+        cmd.append("--loop-playlist=inf")
+    if upmix_stereo:
+        cmd.append(f"--af={UPMIX_FILTER}")
+    return cmd
+
+
 class Api:
-    """Bridge exposed to the YouTube WebView for launching 5.1 playback."""
+    """Controller for launching and queuing 5.1 playback in mpv."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -368,6 +185,7 @@ class Api:
         upmix_stereo: bool = False,
         repeat: bool = False,
         play_playlist: bool | None = None,
+        queue: list[str] | None = None,
         detached: bool = False,
     ) -> dict:
         """Reuse an open mpv instance via IPC or launch a new one in 5.1."""
@@ -381,9 +199,10 @@ class Api:
             else ("/playlist" in parsed.path or ("list=" in parsed.query and "/watch" not in parsed.path))
         )
         raw_opts = "yes-playlist=,no-write-subs=" if use_playlist else "no-write-subs="
+        clean_queue = [] if use_playlist else [u for u in (queue or []) if is_valid_youtube_video_url(u)]
 
         with self._lock:
-            if _send_to_running_mpv(url, upmix_stereo, repeat, raw_opts):
+            if _send_to_running_mpv(url, upmix_stereo, repeat, raw_opts, clean_queue):
                 return {"ok": True}
 
             mpv_path, ytdlp_path = find_binaries()
@@ -392,23 +211,9 @@ class Api:
             if not ytdlp_path:
                 return {"ok": False, "error": "yt-dlp not found (run setup.bat)"}
 
-            cmd = [
-                mpv_path,
-                "--ao=wasapi",
-                "--audio-channels=5.1",
-                f"--ytdl-format={YTDL_FORMAT}",
-                f"--ytdl-raw-options={raw_opts}",
-                f"--script-opts=ytdl_hook-ytdl_path={ytdlp_path},{OSC_SCRIPT_OPTS}",
-                f"--input-ipc-server={PIPE_PATH}",
-                "--force-window=yes",
-                "--no-border",
-                "--keep-open=no",
-            ]
-            if repeat:
-                cmd.append("--loop-playlist=inf")
-            if upmix_stereo:
-                cmd.append(f"--af={UPMIX_FILTER}")
+            cmd = _base_mpv_cmd(mpv_path, ytdlp_path, raw_opts, upmix_stereo, repeat)
             cmd.append(url)
+            cmd.extend(clean_queue)
 
             env = _build_subprocess_env(ytdlp_path)
             popen_kwargs: dict = {"env": env}
@@ -427,29 +232,23 @@ class Api:
         return {"ok": True}
 
 
-def on_loaded(window: webview.Window) -> None:
-    """Inject the floating 5.1 control bar whenever a page finishes loading."""
-    try:
-        window.evaluate_js(OVERLAY_JS)
-    except Exception:
-        pass
-
-
 def main() -> int:
+    """Open the standalone 5.1 mpv player (or play a URL passed via CLI)."""
+    if len(sys.argv) > 1 and is_valid_youtube_video_url(sys.argv[1]):
+        res = Api().play_51(sys.argv[1], detached=True)
+        if not res.get("ok"):
+            print(res.get("error", "Launch failed"))
+            return 1
+        return 0
+
     mpv_path, ytdlp_path = find_binaries()
     if not mpv_path or not ytdlp_path:
-        print("Warning: mpv or yt-dlp was not found on PATH. Run setup.bat first.")
+        print("mpv or yt-dlp was not found. Run setup.bat first.")
+        return 1
 
-    api = Api()
-    window = webview.create_window(
-        "YouTube 5.1",
-        YOUTUBE_HOME,
-        js_api=api,
-        width=1280,
-        height=820,
-    )
-    window.events.loaded += lambda: on_loaded(window)
-    webview.start()
+    cmd = _base_mpv_cmd(mpv_path, ytdlp_path)
+    cmd.extend(["--idle=yes", "--geometry=1280x720"])
+    subprocess.Popen(cmd, env=_build_subprocess_env(ytdlp_path))
     return 0
 
 

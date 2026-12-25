@@ -1,1 +1,1 @@
-pywebview>=5.0
+# Standard library only at runtime (mpv + yt-dlp handle playback).

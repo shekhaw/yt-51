@@ -1,8 +1,9 @@
-# YouTube 5.1 — Browser Extension & Desktop Player
+# YouTube 5.1 — Browser Extension & Surround Player
 
-Browse YouTube normally and hand off playback to `mpv` + `yt-dlp` configured for **5.1 surround sound** over Windows WASAPI.
+Browse YouTube in your regular browser (Chrome or Edge) and hand off playback to `mpv` + `yt-dlp` configured for **5.1 surround sound** over Windows WASAPI.
 
-Available as both a **Chrome / Edge extension** (adds a **Play in 5.1** button directly under YouTube videos) and a **standalone desktop app** (`pywebview`).
+- **Chrome / Edge extension**: Adds **Play in 5.1**, **Playlist**, **Upmix**, **Repeat**, **Autoplay** (Up Next queue), **Link**, and **`5.1`** hover buttons on mini thumbnails.
+- **Standalone 5.1 Player (`YouTube 5.1.exe`)**: Opens the `mpv` 5.1 player directly (no separate browser window) and stays ready for instant track switching over IPC.
 
 ---
 
@@ -33,6 +34,7 @@ I built **YouTube 5.1** so I can browse YouTube normally and, with one click, pa
    bestvideo+bestaudio[audio_channels>=6] / ec-3 / ac-3 / best
    ```
 4. **Controls**:
+   - **Autoplay**: Enabled by default—automatically queues YouTube's Up Next videos into `mpv` so the next video plays automatically when the current one ends.
    - **Upmix**: Routes stereo audio across all 6 channels using FFmpeg's `pan=5.1` filter (`FL`, `FR`, `FC`, `LFE`, `BL`, `BR`).
    - **Repeat**: Loops the current video or entire playlist (`--loop-playlist=inf`).
    - **Playlist**: Appears when viewing a playlist or `list=` URL to queue all tracks in `mpv`.

@@ -12,6 +12,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       upmix: Boolean(message.upmix),
       repeat: Boolean(message.repeat),
       play_playlist: message.play_playlist ?? null,
+      queue: Array.isArray(message.queue) ? message.queue : [],
     },
     (response) => {
       if (chrome.runtime.lastError) {

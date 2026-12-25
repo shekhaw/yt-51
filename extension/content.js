@@ -4,7 +4,47 @@
   const state = {
     upmix: false,
     repeat: false,
+    autoplay: true,
   };
+
+  function getVideoId(urlStr) {
+    try {
+      const u = new URL(urlStr, window.location.origin);
+      return u.searchParams.get('v') || '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function collectUpNextQueue(currentUrl, maxItems = 12) {
+    if (!state.autoplay) return [];
+    const currentId = getVideoId(currentUrl);
+    const seen = new Set(currentId ? [currentId] : []);
+    const queue = [];
+    const anchors = document.querySelectorAll(
+      'ytd-watch-next-secondary-results-renderer a[href*="/watch"], ' +
+      'ytd-compact-video-renderer a[href*="/watch"], ' +
+      'yt-lockup-view-model a[href*="/watch"], ' +
+      'ytd-rich-item-renderer a[href*="/watch"], ' +
+      'ytd-video-renderer a[href*="/watch"]'
+    );
+    for (const a of anchors) {
+      const href = a.getAttribute('href');
+      if (!href) continue;
+      let fullUrl;
+      try {
+        fullUrl = new URL(href, window.location.origin);
+      } catch (_) {
+        continue;
+      }
+      const vid = fullUrl.searchParams.get('v');
+      if (!vid || seen.has(vid)) continue;
+      seen.add(vid);
+      queue.push(`${window.location.origin}/watch?v=${vid}`);
+      if (queue.length >= maxItems) break;
+    }
+    return queue;
+  }
 
   function isPlayablePage() {
     const p = window.location.pathname;
@@ -25,6 +65,7 @@
 
   function sendPlay(url, playPlaylist = null, onResult = null) {
     pauseBrowserVideo();
+    const queue = playPlaylist ? [] : collectUpNextQueue(url);
     chrome.runtime.sendMessage(
       {
         action: 'play_51',
@@ -32,6 +73,7 @@
         upmix: state.upmix,
         repeat: state.repeat,
         play_playlist: playPlaylist,
+        queue,
       },
       (res) => {
         if (onResult) {
@@ -84,6 +126,15 @@
     repeatChk.addEventListener('change', () => { state.repeat = repeatChk.checked; });
     repeatLabel.append(repeatChk, document.createTextNode('Repeat'));
 
+    const autoLabel = document.createElement('label');
+    autoLabel.className = 'yt51-ext-toggle';
+    autoLabel.title = 'Auto-queue Up Next videos from YouTube';
+    const autoChk = document.createElement('input');
+    autoChk.type = 'checkbox';
+    autoChk.checked = state.autoplay;
+    autoChk.addEventListener('change', () => { state.autoplay = autoChk.checked; });
+    autoLabel.append(autoChk, document.createTextNode('Autoplay'));
+
     const linkBtn = document.createElement('button');
     linkBtn.type = 'button';
     linkBtn.className = 'yt51-ext-chip-btn';
@@ -99,7 +150,7 @@
     const status = document.createElement('span');
     status.className = 'yt51-ext-status';
 
-    wrap.append(btn, plBtn, upmixLabel, repeatLabel, linkBtn, linkInput, status);
+    wrap.append(btn, plBtn, upmixLabel, repeatLabel, autoLabel, linkBtn, linkInput, status);
 
     let clearTimer = null;
     function setStatus(text) {
