@@ -1,3 +1,6 @@
 __pycache__/
 *.pyc
 com.yt51.player.json
+build/
+dist/
+*.spec

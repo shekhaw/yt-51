@@ -58,7 +58,7 @@ Open **Sound settings → More sound settings**, select your speaker, S/PDIF, or
 4. Open any YouTube video and click **Play in 5.1** under the player.
 
 ### Option B: Standalone Desktop App
-1. Run **`run.bat`** (or `python app.py`).
+1. Download **`YouTube 5.1.exe`** from [Releases](https://github.com/shekhaw/yt-51/releases) (or build it locally with **`build.bat`**, or run **`run.bat`** / `python app.py`).
 2. Browse YouTube and click **Play in 5.1** in the bottom-right corner on any video or Short.
 
 ### Useful `mpv` Shortcuts
@@ -82,3 +82,4 @@ Open **Sound settings → More sound settings**, select your speaker, S/PDIF, or
 | `install_extension.bat` | Registers `com.yt51.player` in Windows Registry for Chrome & Edge |
 | `setup.bat` | Installs `pywebview`, `yt-dlp`, and `mpv` via `pip` and `winget` |
 | `run.bat` | Launches the standalone desktop app |
+| `build.bat` | Packages `app.py` into `dist\YouTube 5.1.exe` using PyInstaller |
