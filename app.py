@@ -26,6 +26,20 @@ YTDL_FORMAT = (
     "bestvideo+bestaudio/best"
 )
 
+# Minimal, translucent glassmorphic OSC styling for mpv.
+OSC_SCRIPT_OPTS = (
+    "osc-layout=slimbox,"
+    "osc-seekbarstyle=knob,"
+    "osc-boxalpha=115,"
+    "osc-hidetimeout=1200,"
+    "osc-fadeduration=250,"
+    "osc-vidscale=no,"
+    "osc-scalewindowed=0.85,"
+    "osc-scalefullscreen=0.85,"
+    "osc-deadzonesize=0.65,"
+    "osc-barmargin=24"
+)
+
 # Standard stereo -> 5.1 upmix filter using FFmpeg's pan filter (built into mpv).
 UPMIX_FILTER = (
     "lavfi=[pan=5.1|"
@@ -213,7 +227,7 @@ class Api:
             "--ao=wasapi",
             "--audio-channels=5.1",
             f"--ytdl-format={YTDL_FORMAT}",
-            f"--script-opts=ytdl_hook-ytdl_path={ytdlp_path}",
+            f"--script-opts=ytdl_hook-ytdl_path={ytdlp_path},{OSC_SCRIPT_OPTS}",
             "--force-window=yes",
             "--no-border",
             "--keep-open=no",
